@@ -99,7 +99,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 </div>
 <div id="content" hidden>
-<h1>🎯 モルック スコア <span class="ver-badge">v3.17</span></h1>
+<h1>🎯 モルック スコア <span class="ver-badge">v3.18</span></h1>
 <p id="app-lock-status" class="pl" role="status" hidden></p>
 <div id="storage-warning" class="card hide" role="status" aria-live="polite"></div>
 <div id="home">
@@ -244,7 +244,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <p class="pl" id="block-config-desc">参加者を1～3ブロックに分けます。試合開始前に設定してください。</p>
 <label>ブロック数 <select id="solo-block-count"><option value="1">1ブロック</option><option value="2">2ブロック</option><option value="3">3ブロック</option></select></label>
 <button type="button" class="sub" id="random-solo-blocks" style="padding:6px 12px;background:#3b6ea8;">参加者をランダムにブロック分け</button>
-<div id="league-block-progress-setting" class="hide"><label>ブロックの進め方 <select id="league-block-progress"><option value="sequential">順番に進行（従来どおり）</option><option value="parallel">同時進行（ブロック画面を使用）</option></select></label><p class="pl">個人フリー・個人リーグで選べます。個人フリーは2ブロック以上、個人リーグは1ブロック以上で同時進行できます。個人リーグを1ブロックで行う場合は、会場ごとに試合を分けて進められます。投球開始後は変更できません。同時進行を使うすべての端末でv3.17以降を使用してください。</p><label id="parallel-venue-count-setting" class="hide">同時進行する会場数 <select id="parallel-venue-count"></select></label><p id="parallel-venue-count-help" class="pl hide">試合番号順に会場へ割り当てます。2会場は1・3・5…と2・4・6…、3会場は1・4・7…、2・5・8…、3・6・9…です。参加人数に応じて会場数の上限が変わります。各端末で表示する会場を選択してください。</p></div>
+<div id="league-block-progress-setting" class="hide"><label>ブロックの進め方 <select id="league-block-progress"><option value="sequential">順番に進行（従来どおり）</option><option value="parallel">同時進行（ブロック画面を使用）</option></select></label><p class="pl">個人フリー・個人リーグで選べます。個人フリーは2ブロック以上、個人リーグは1ブロック以上で同時進行できます。個人リーグを1ブロックで行う場合は、会場ごとに試合を分けて進められます。投球開始後は変更できません。同時進行を使うすべての端末でv3.18以降を使用してください。</p><label id="parallel-venue-count-setting" class="hide">同時進行する会場数 <select id="parallel-venue-count"></select></label><p id="parallel-venue-count-help" class="pl hide">試合番号順に会場へ割り当てます。2会場は1・3・5…と2・4・6…、3会場は1・4・7…、2・5・8…、3・6・9…です。参加人数に応じて会場数の上限が変わります。各端末で表示する会場を選択してください。</p></div>
 <div id="solo-block-assignments"></div>
 <button type="button" class="sub" id="save-solo-blocks">ブロック設定を保存</button>
 <button type="button" class="sub" id="reset-block-draft">保存済み設定に戻す</button>
@@ -4648,12 +4648,13 @@ function renderSet(set){
     if(screen!==setSectionScreen){setSectionScreen=screen;setSectionCache.clear();}
     const context=measureRenderSection("set.context",()=>createSetRenderContext(set));
     const setKey=JSON.stringify(set);
-    const headingKey=JSON.stringify([setStructureForRender(set),context.S.over,context.S.winnerNames,currentPlayer,isAdmin(),data.sets.map(item=>[item.id,item.name,item.sourceLeagueSetId])]);
+    const selectedViewKey=isParallelBlockSet(set)?selectedParallelBlock(set):"";
+    const headingKey=JSON.stringify([setStructureForRender(set),context.S.over,context.S.winnerNames,currentPlayer,isAdmin(),data.sets.map(item=>[item.id,item.name,item.sourceLeagueSetId]),selectedViewKey]);
     // Permissions and editor drafts are local state: always reconcile these guards.
     measureRenderSection("renderSetSettings",()=>renderSetSettings(context));
     renderSectionIfChanged("renderSetHeading",headingKey,()=>renderSetHeading(context));
-    renderSectionIfChanged("renderSetSchedule",JSON.stringify([setKey,isScheduleHidden]),()=>renderSetSchedule(context));
-    renderSectionIfChanged("renderSetScoreboard",setKey,()=>renderSetScoreboard(context));
+    renderSectionIfChanged("renderSetSchedule",JSON.stringify([setKey,isScheduleHidden,selectedViewKey]),()=>renderSetSchedule(context));
+    renderSectionIfChanged("renderSetScoreboard",JSON.stringify([setKey,selectedViewKey]),()=>renderSetScoreboard(context));
     measureRenderSection("renderSetOrder",()=>renderSetOrder(context));
     measureRenderSection("renderSetInput",()=>renderSetInput(context));
     renderSectionIfChanged("renderSetResults",setKey,()=>renderSetResults(context));
