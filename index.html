@@ -99,7 +99,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 </div>
 <div id="content" hidden>
-<h1>🎯 モルック スコア <span class="ver-badge">v3.12</span></h1>
+<h1>🎯 モルック スコア <span class="ver-badge">v3.17</span></h1>
 <p id="app-lock-status" class="pl" role="status" hidden></p>
 <div id="storage-warning" class="card hide" role="status" aria-live="polite"></div>
 <div id="home">
@@ -237,14 +237,14 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 </div>
 <div id="final"></div>
-<details id="parallel-block-navigation" class="card hide"><summary class="disclosure-summary">🧩 ブロック画面</summary><label>表示するブロック <select id="parallel-block-view"></select></label><p id="parallel-block-status" class="pl" role="status"></p></details>
+<details id="parallel-block-navigation" class="card hide"><summary id="parallel-block-navigation-title" class="disclosure-summary">🧩 ブロック画面</summary><label><span id="parallel-block-selector-label">表示するブロック</span> <select id="parallel-block-view"></select></label><p id="parallel-block-status" class="pl" role="status"></p></details>
 <details id="solo-block-card" class="card hide" style="background:#eef4fb;" open>
 <summary class="disclosure-summary" id="toggle-block-config" aria-expanded="true"><b id="block-config-title">🧩 ブロック設定</b></summary>
 <div id="block-config-content">
 <p class="pl" id="block-config-desc">参加者を1～3ブロックに分けます。試合開始前に設定してください。</p>
 <label>ブロック数 <select id="solo-block-count"><option value="1">1ブロック</option><option value="2">2ブロック</option><option value="3">3ブロック</option></select></label>
 <button type="button" class="sub" id="random-solo-blocks" style="padding:6px 12px;background:#3b6ea8;">参加者をランダムにブロック分け</button>
-<div id="league-block-progress-setting" class="hide"><label>ブロックの進め方 <select id="league-block-progress"><option value="sequential">順番に進行（従来どおり）</option><option value="parallel">同時進行（各端末でブロックを選択）</option></select></label><p class="pl">個人フリー・個人リーグで2ブロック以上の場合に選べます。投球開始後は変更できません。個人フリーを同時進行する端末はすべてv3.11以降を使用してください。</p></div>
+<div id="league-block-progress-setting" class="hide"><label>ブロックの進め方 <select id="league-block-progress"><option value="sequential">順番に進行（従来どおり）</option><option value="parallel">同時進行（ブロック画面を使用）</option></select></label><p class="pl">個人フリー・個人リーグで選べます。個人フリーは2ブロック以上、個人リーグは1ブロック以上で同時進行できます。個人リーグを1ブロックで行う場合は、会場ごとに試合を分けて進められます。投球開始後は変更できません。同時進行を使うすべての端末でv3.17以降を使用してください。</p><label id="parallel-venue-count-setting" class="hide">同時進行する会場数 <select id="parallel-venue-count"></select></label><p id="parallel-venue-count-help" class="pl hide">試合番号順に会場へ割り当てます。2会場は1・3・5…と2・4・6…、3会場は1・4・7…、2・5・8…、3・6・9…です。参加人数に応じて会場数の上限が変わります。各端末で表示する会場を選択してください。</p></div>
 <div id="solo-block-assignments"></div>
 <button type="button" class="sub" id="save-solo-blocks">ブロック設定を保存</button>
 <button type="button" class="sub" id="reset-block-draft">保存済み設定に戻す</button>
@@ -307,6 +307,11 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <div class="card"><b>📊 この部屋の通算成績</b>
 <div id="stats-room-info" class="pl"></div>
 <div id="stats"></div>
+<details id="stats-game-adjust-panel" style="margin-top:12px;">
+<summary class="disclosure-summary">🎮 ゲームごとの通算集計を調整</summary>
+<p class="pl">ゲームごとに投球数・得点・ゲーム数・勝敗を通算成績から除外・復帰できます。除外しても投球履歴、試合結果、勝敗、セット優勝数は変更しません。生涯成績に保存済みの記録は、変更後に「終了セットを保存・更新」を押すと反映されます。</p>
+<div id="stats-game-adjust-list"></div>
+</details>
 <p><button class="sub" id="copystats">表をコピー（Excelに貼り付け用）</button></p>
 </div>
 <div class="card"><details id="simple-history-panel"><summary class="disclosure-summary"><b>💾 保存した記録・生涯成績</b></summary>
@@ -1293,7 +1298,8 @@ function getMatchResultRowsHTML(match,set,matchIndex,blockGroup,matchGroup){
     const pending=!throws.length&&gameIndex>(match.currentGameIndex||0)&&(!match.gameStarts||!Number.isInteger(match.gameStarts[gameIndex]));
     const cutShort=skipped&&result&&result.winner===null;
     const scores=(!skipped||cutShort)&&result?order.map(slot=>`<span style="display:inline-block;white-space:nowrap">${label(slot)} ${result.st[slot].score}点</span>`).join(" / <wbr>"):order.map(slot=>`<span style="display:inline-block;white-space:nowrap">${label(slot)}</span>`).join(" vs <wbr>");
-    const blockCell=blockGroup?(blockGroup.first?`<td rowspan="${blockGroup.rows}">${blockNumber}</td>`:""):`<td rowspan="${games.length}">${blockNumber}</td>`;
+    const venueNumber=isParallelVenueSet(set)?parallelVenueForMatch(set,matchIndex):0;
+    const blockCell=isParallelVenueSet(set)?blockGroup?(blockGroup.first?`<td rowspan="${blockGroup.rows}">会場${venueNumber||"-"}</td>`:""):`<td rowspan="${games.length}">会場${venueNumber||"-"}</td>`:blockGroup?(blockGroup.first?`<td rowspan="${blockGroup.rows}">${blockNumber}</td>`:""):`<td rowspan="${games.length}">${blockNumber}</td>`;
     const displayMatchNumber=set.type==="team"&&(match.totalTiebreak||match.leaguePlayoff)?`決定戦<br>${matchGroup?matchGroup.number:matchNumber}`:matchGroup?matchGroup.number:matchNumber;
     const numberCell=matchGroup?(matchGroup.first?`<td rowspan="${matchGroup.rows}">${displayMatchNumber}</td>`:""):`<td rowspan="${games.length}">${displayMatchNumber}</td>`;
     const matchCell=row===0?(blockColumns?`${blockCell}${numberCell}`:matchGroup?numberCell:!ordinary?`<td rowspan="${games.length}">${matchIndex+1}${match.blockName?`<br>${esc(match.blockName)}・第${match.round}試合`:""}</td>`:""):"";
@@ -1305,6 +1311,18 @@ function getMatchResultRowsHTML(match,set,matchIndex,blockGroup,matchGroup){
 
 function getResultsBodyHTML(set){
   if(set.type!=="solo"&&set.type!=="team"&&set.type!=="league")return set.matches.map((match,index)=>getMatchResultRowsHTML(match,set,index)).join("");
+  if(isParallelVenueSet(set)){
+    const venues=new Map();
+    set.matches.forEach((match,index)=>{
+      const venue=parallelVenueForMatch(set,index)||0;
+      if(!venues.has(venue))venues.set(venue,[]);
+      venues.get(venue).push({match,index});
+    });
+    return [...venues.entries()].sort(([a],[b])=>a-b).map(([venue,items])=>{
+      const rows=items.reduce((sum,item)=>sum+resultGameSchedule(item.match,set).length,0);
+      return items.map((item,index)=>getMatchResultRowsHTML(item.match,set,item.index,{first:index===0,rows})).join("");
+    }).join("");
+  }
   const groups=new Map();
   set.matches.forEach((match,index)=>{
     const key=resultBlockKey(match);
@@ -1353,6 +1371,8 @@ function getResultsBodyHTML(set){
 
 function isMyTurn(){
   if(cur<0||!data||!data.sets[cur]||data.sets[cur].archived||data.sets[cur].matches[activeMatchIndexFor(data.sets[cur])]?.skipped)return false;
+  const activeSet=data.sets[cur],activeIndex=activeMatchIndexFor(activeSet);
+  if(isParallelVenueSet(activeSet)&&parallelVenueWaiting(activeSet,activeIndex))return false;
   const me = currentPlayer || "";
   if(!me)return false;
   if(!hasPlayerSession(data))return false;
@@ -1866,6 +1886,10 @@ function summarize(set){
   return {over:allCompleted, winnerNames:[]};
 }
 
+function isGameExcludedFromStats(match,gameIndex){
+  return Array.isArray(match?.statsExcludedGames)&&match.statsExcludedGames.includes(gameIndex);
+}
+
 function tally(room){
   const T=Object.create(null);
   const get=n=>T[n]||(T[n]={name:n,played:0,win:0,setWin:0,n:0,pts:0,zero:0});
@@ -1875,6 +1899,7 @@ function tally(room){
       if(m.skipped)return;
       const matchSides = m.customSides || m.sides;
       recordedGameIndices(m).forEach(gameIndex => {
+        if(isGameExcludedFromStats(m,gameIndex))return;
         const gt=getGameThrows(m,gameIndex);
         const r = replay(matchSides, gt, getGameStart(m,gameIndex), isTeamSet(set.type), set.missRule, set.overRule,getGameSideOrder(m,gameIndex));
         if((set.archived||m.skipped)&&r.winner===null)return;
@@ -2938,7 +2963,7 @@ async function add(pts){
   const gIdx = m.currentGameIndex || 0;
   const expectedThrowCount=getGameThrows(m,gIdx).length;
   const expectedInputState=nextStepToken(set);
-  let staleInput=false;
+  let staleInput=false,venueWaiting=false;
 
   scoreInputBusy=true;scoreSaveMessage="保存中…";updateScoreSaveUI();
   const slowTimer=setTimeout(()=>{if(scoreInputBusy){scoreSaveMessage="保存に時間がかかっています。通信を確認し、連打せずお待ちください。";updateScoreSaveUI();}},5000);
@@ -2950,6 +2975,7 @@ async function add(pts){
     if((activeMatchIndexFor(s))!==activeIdx){staleInput=true;return false;}
     const match = s.matches[activeIdx];
     if(match.skipped||nextStepToken(s)!==expectedInputState){staleInput=true;return false;}
+    if(isParallelVenueSet(s)&&parallelVenueWaiting(s,activeIdx)){venueWaiting=true;return false;}
     const sides=match.customSides||match.sides;
     const result=replay(sides,getGameThrows(match,gIdx),getGameStart(match,gIdx),isTeamSet(s.type),s.missRule,s.overRule,getGameSideOrder(match,gIdx));
     if(!currentPlayer||(!isAdmin()&&!hasInputLease(d)&&!sides[result.turn]?.players.includes(currentPlayer)))return false;
@@ -2962,6 +2988,7 @@ async function add(pts){
     match.throws = match[gameKey];
     autoStartSharedTimer(d,s,activeIdx,gIdx);
   });
+  if(venueWaiting){scoreSaveMessage="前のラウンドの試合がすべて終了するまで、この会場では次の試合を開始できません。";return false;}
   if(staleInput){scoreSaveMessage="記録が更新されたため入力を保存しませんでした。最新の得点を確認してください。";return false;}
   if(!saved)throw Error("入力を保存できませんでした。利用権限・通信状態・保存容量を確認してください。");
   pendingScoreInput={sid,mi:activeIdx,gi:gIdx,count:expectedThrowCount,code:room,generation:roomSubscriptionGeneration};
@@ -3239,8 +3266,37 @@ async function changeFutureGameCount(setId,value,requestedMode){
 $("save-future-games").onclick=()=>{
   const set=data&&data.sets[cur];if(set)return changeFutureGameCount(set.id,Number($("future-games-count").value),futureGameEditor(set).mode);
 };
-function isParallelBlockSet(set){return !!set&&["league","solo"].includes(set.type)&&set.parallelBlocks===true&&Array.isArray(set.blocks)&&set.blocks.length>1;}
+function isParallelBlockSet(set){return !!set&&["league","solo"].includes(set.type)&&set.parallelBlocks===true&&Array.isArray(set.blocks)&&set.blocks.length>0&&!(set.type==="solo"&&set.blocks.length===1);}
+function maxParallelLeagueVenues(set){const count=set?.sides?.length||0;return Math.max(1,Math.min(8,Math.floor(count/2)));}
+function parallelVenueCountFor(set){const max=maxParallelLeagueVenues(set),saved=parseInt(set?.parallelVenueCount,10);return Math.max(1,Math.min(max,Number.isInteger(saved)&&saved>0?saved:Math.min(2,max)));}
+function isParallelVenueSet(set){return isParallelBlockSet(set)&&set.type==="league"&&set.blocks.length===1;}
+function parallelMatchIndices(set,name){
+  const matches=set.matches||[];
+  if(isParallelVenueSet(set)){
+    const blockName=set.blocks[0].name,venueIndex=Number(String(name).match(/^会場(\d+)$/)?.[1]),count=parallelVenueCountFor(set);
+    if(!Number.isInteger(venueIndex)||venueIndex<1||venueIndex>count)return [];
+    return matches.map((match,index)=>({match,index})).filter(item=>item.match.blockName===blockName).filter((item,ordinal)=>ordinal%count===venueIndex-1).map(item=>item.index);
+  }
+  return matches.map((match,index)=>match.blockName===name?index:-1).filter(index=>index>=0);
+}
+function parallelVenueForMatch(set,matchIndex){
+  if(!isParallelVenueSet(set))return 0;
+  const blockName=set.blocks[0].name,count=parallelVenueCountFor(set),indices=set.matches.map((match,index)=>match.blockName===blockName?index:-1).filter(index=>index>=0),ordinal=indices.indexOf(matchIndex);
+  return ordinal<0?0:ordinal%count+1;
+}
+function parallelProgressKeyForMatch(set,matchIndex){
+  const venue=parallelVenueForMatch(set,matchIndex);
+  return venue?"会場"+venue:set?.matches?.[matchIndex]?.blockName;
+}
+function parallelVenueWaiting(set,matchIndex){
+  if(!isParallelVenueSet(set))return false;
+  const blockName=set.blocks[0].name,all=set.matches.map((match,index)=>({match,index})).filter(item=>item.match.blockName===blockName),ordinal=all.findIndex(item=>item.index===matchIndex);
+  if(ordinal<0)return false;
+  const waveSize=Math.max(1,Math.floor((set.sides||[]).length/2)),wave=Math.floor(ordinal/waveSize);
+  return all.some((item,index)=>Math.floor(index/waveSize)<wave&&!item.match.skipped&&getMatchWinner(item.match,set.missRule,set.overRule,false)===null);
+}
 function parallelBlockOptions(set){
+  if(isParallelVenueSet(set))return Array.from({length:parallelVenueCountFor(set)},(_,index)=>({name:`会場${index+1}`,players:[...(set.blocks[0].players||[])],venueIndex:index+1}));
   const blocks=[...(set.blocks||[])],index=set.parallelDeciderIndex,match=Number.isInteger(index)?set.matches[index]:null;
   if(set.type==="solo"&&set.mode==="total"&&match?.totalTiebreak)blocks.push({name:"決定戦",players:(match.customSides||match.sides).map(side=>side.name)});
   return blocks;
@@ -3280,18 +3336,30 @@ function selectedParallelBlock(set){
 function activeMatchIndexFor(set,blockName){
   if(!set)return 0;
   if(!isParallelBlockSet(set))return set.activeMatchIndex||0;
-  const name=blockName||selectedParallelBlock(set),indices=set.matches.map((match,index)=>match.blockName===name?index:-1).filter(index=>index>=0);
+  const name=blockName||selectedParallelBlock(set),indices=parallelMatchIndices(set,name);
   const saved=set.blockActiveMatches?.[name];
+  if(isParallelVenueSet(set)){
+    const pending=indices.find(index=>!set.matches[index].skipped&&getMatchWinner(set.matches[index],set.missRule,set.overRule,false)===null);
+    if(indices.includes(saved)&&!set.matches[saved].skipped){
+      if(pending!==undefined&&set.matches[pending].leaguePlayoff&&getMatchWinner(set.matches[saved],set.missRule,set.overRule,false)!==null)return pending;
+      return saved;
+    }
+    if(pending!==undefined)return pending;
+  }
   if(indices.includes(saved)&&!set.matches[saved].skipped)return saved;
   return indices.find(index=>!set.matches[index].skipped&&getMatchWinner(set.matches[index],set.missRule,set.overRule,false)===null)??indices.filter(index=>!set.matches[index].skipped).at(-1)??indices[0]??0;
 }
 function parallelBlockView(set,name=selectedParallelBlock(set)){
-  const block=parallelBlockOptions(set).find(block=>block.name===name),indices=set.matches.map((match,index)=>match.blockName===name?index:-1).filter(index=>index>=0);
+  const option=parallelBlockOptions(set).find(block=>block.name===name),block=isParallelVenueSet(set)?set.blocks[0]:option,indices=parallelMatchIndices(set,name);
   const active=activeMatchIndexFor(set,name);
   return {indices,set:{...set,parallelBlocks:false,blocks:[block],sides:set.sides.filter(side=>block.players.includes(side.name)),matches:indices.map(index=>set.matches[index]),activeMatchIndex:Math.max(0,indices.indexOf(active))}};
 }
 function parallelBlockFinished(set){
   if(!isParallelBlockSet(set))return false;
+  if(isParallelVenueSet(set)){
+    const indices=parallelMatchIndices(set,selectedParallelBlock(set));
+    return indices.length>0&&indices.every(index=>set.matches[index].skipped||getMatchWinner(set.matches[index],set.missRule,set.overRule,false)!==null);
+  }
   if(set.type==="solo"&&set.mode==="total"){
     const name=selectedParallelBlock(set),matches=set.matches.filter(match=>match.blockName===name&&!match.skipped);
     return matches.length>0&&matches.every(match=>getMatchWinner(match,set.missRule,set.overRule,false)!==null);
@@ -3302,9 +3370,11 @@ function renderParallelBlockNavigation(set){
   const panel=$("parallel-block-navigation");panel.classList.toggle("hide",!isParallelBlockSet(set));
   if(!isParallelBlockSet(set))return;
   const selected=selectedParallelBlock(set);
-  setHTMLIfChanged($("parallel-block-view"),parallelBlockOptions(set).map(block=>`<option value="${esc(block.name)}">${esc(block.name)}（${block.players.map(esc).join("、")}）</option>`).join(""));
+  $("parallel-block-navigation-title").textContent=isParallelVenueSet(set)?"🏟️ 会場画面":"🧩 ブロック画面";
+  $("parallel-block-selector-label").textContent=isParallelVenueSet(set)?"表示する会場":"表示するブロック";
+  setHTMLIfChanged($("parallel-block-view"),parallelBlockOptions(set).map(block=>`<option value="${esc(block.name)}">${esc(block.name)}（${isParallelVenueSet(set)?parallelMatchIndices(set,block.name).length+"試合":block.players.map(esc).join("、")}）</option>`).join(""));
   $("parallel-block-view").value=selected;
-  $("parallel-block-status").textContent=parallelBlockFinished(set)?`${selected}は終了しました。${Number.isInteger(set.parallelDeciderIndex)?"上の選択欄から決定戦を表示できます。":"他のブロックは引き続き進行できます。"}`:`${selected}を表示中。最初は自分の所属ブロックを表示します。別ブロックへ切り替えることもできます。`;
+  $("parallel-block-status").textContent=isParallelVenueSet(set)?parallelBlockFinished(set)?`${selected}の試合はすべて終了しました。別会場の試合は選択欄から確認できます。`:`${selected}を表示中。試合番号順に割り当てられた試合を、この会場の順番で進めます。`:parallelBlockFinished(set)?`${selected}は終了しました。${Number.isInteger(set.parallelDeciderIndex)?"上の選択欄から決定戦を表示できます。":"他のブロックは引き続き進行できます。"}`:`${selected}を表示中。最初は自分の所属ブロックを表示します。別ブロックへ切り替えることもできます。`;
 }
 $("parallel-block-view").onchange=()=>{
   const set=data?.sets[cur];if(!isParallelBlockSet(set))return;
@@ -3312,7 +3382,7 @@ $("parallel-block-view").onchange=()=>{
   const name=$("parallel-block-view").value;if(!parallelBlockOptions(set).some(block=>block.name===name))return;
   stopTimer();selectedThrow=null;parallelBlockChoices.set(JSON.stringify([room,set.id]),{owner:currentPlayer,name});render();
 };
-function advanceFinishedMatch(s,customSides){
+function advanceFinishedMatch(s,customSides,parallelVenueName=null){
     if(s.activeMatchIndex === undefined) s.activeMatchIndex = 0;
     const match = s.matches[s.activeMatchIndex];
     const mode = match.tournamentMode || "game1";
@@ -3488,17 +3558,24 @@ function advanceFinishedMatch(s,customSides){
       }
     }
 
-    let nextIndex=s.activeMatchIndex+1;
-    while(nextIndex<s.matches.length&&s.matches[nextIndex].skipped)nextIndex++;
-    if(nextIndex < s.matches.length) {
+    let nextIndex;
+    if(parallelVenueName){
+      nextIndex=parallelMatchIndices(s,parallelVenueName).find(index=>index>s.activeMatchIndex&&!s.matches[index].skipped&&getMatchWinner(s.matches[index],s.missRule,s.overRule,isTeamSet(s.type))===null);
+    }else{
+      nextIndex=s.activeMatchIndex+1;
+      while(nextIndex<s.matches.length&&s.matches[nextIndex].skipped)nextIndex++;
+    }
+    if(nextIndex!==undefined&&nextIndex < s.matches.length) {
       s.activeMatchIndex=nextIndex;
       const nextM = s.matches[s.activeMatchIndex];
       // 次の試合は新しいゲーム記録から開始し、今回の得点を0に戻す
-      nextM.game1 = [];
-      nextM.game2 = [];
-      nextM.game3 = [];
-      nextM.currentGameIndex = 0;
-      nextM.throws = nextM.game1;
+      if(!parallelVenueName||!hasSetThrows({matches:[nextM]})){
+        nextM.game1 = [];
+        nextM.game2 = [];
+        nextM.game3 = [];
+        nextM.currentGameIndex = 0;
+        nextM.throws = nextM.game1;
+      }
       if(customSides&&canApplyManualOrder(match,nextM,customSides)) {
         nextM.customSides=[...customSides];
         nextM.start=(s.type==="team"||s.type==="solo")?getNextFirstSideIndex(s,match,nextM.customSides):0;
@@ -3541,7 +3618,17 @@ async function proceedToNextStep(customSides) {
       throw Error("このゲームはまだ終了していません。");
     }
     
-    if(isParallelBlockSet(s)){
+    if(isParallelVenueSet(s)){
+      const venueName=selectedParallelBlock(set);
+      if(selectedParallelBlock(s)!==venueName)throw Error("表示会場が変更されました。");
+      s.activeMatchIndex=expectedIndex;
+      advanceFinishedMatch(s,customSides,venueName);
+      const lane=parallelMatchIndices(s,venueName),pending=lane.find(index=>!s.matches[index].skipped&&getMatchWinner(s.matches[index],s.missRule,s.overRule,false)===null);
+      const current=lane.includes(expectedIndex)?expectedIndex:lane[0]??expectedIndex;
+      const active=pending===undefined?current:pending;
+      s.blockActiveMatches={...(s.blockActiveMatches||{}),[venueName]:active};
+      s.activeMatchIndex=active;
+    }else if(isParallelBlockSet(s)){
       const blockName=selectedParallelBlock(set);
       if(selectedParallelBlock(s)!==blockName)throw Error("表示ブロックが変更されました。");
       const scoped=parallelBlockView(s,blockName),oldLength=scoped.set.matches.length;
@@ -3682,7 +3769,7 @@ function settleSharedTimers(d){
   for(const [key,record] of Object.entries(d.sharedTimers||{})){
     if(!record.running)continue;
     const set=d.sets.find(item=>String(item.id)===record.sid),target=set&&sharedTimerTarget(set,record.mi,record.gi);
-    if(!set||!target||activeMatchIndexFor(set,set.matches[record.mi]?.blockName)!==record.mi||(set.matches[record.mi]?.currentGameIndex||0)!==record.gi||!sameTimerParticipants(record.participants,target.participants)||sharedTimerFinished(set,target)){
+    if(!set||!target||activeMatchIndexFor(set,parallelProgressKeyForMatch(set,record.mi))!==record.mi||(set.matches[record.mi]?.currentGameIndex||0)!==record.gi||!sameTimerParticipants(record.participants,target.participants)||sharedTimerFinished(set,target)){
       d.sharedTimers[key]={...record,running:false,pausedAt:serverTimestamp(),revision:(record.revision||0)+1};changed=true;
     }
   }
@@ -3701,6 +3788,7 @@ async function changeSharedTimer(action){
       const latest=snapshot.data(),actualSet=latest.sets.find(item=>String(item.id)===target.sid);
       if(room!==code||!hasPlayerSession(latest))throw Error("参加者の利用権限を確認してください。");
       if(!actualSet||(activeMatchIndexFor(actualSet))!==target.mi||(actualSet.matches[target.mi]?.currentGameIndex||0)!==target.gi)throw Error("ゲームが切り替わりました。");
+      if(isParallelVenueSet(actualSet)&&parallelVenueWaiting(actualSet,target.mi))throw Error("前のラウンドの試合がすべて終了するまで、この会場のタイマーは操作できません。");
       const actualTarget=sharedTimerTarget(actualSet);
       if(!sameTimerParticipants(actualTarget.participants,target.participants)||sharedTimerFinished(actualSet,actualTarget))throw Error("終了・変更されたゲームのタイマーは操作できません。");
       const old=sharedTimerValue(latest,target);
@@ -3728,7 +3816,7 @@ function syncSharedTimerDisplay(){
   timerSeconds=Math.floor(elapsed/1000);isTimerRunning=running;updateTimerDisplay();
   $("timer-start-btn").textContent=running?"一時停止":"スタート";
   $("timer-start-btn").style.background=running?"#888":"#3b6ea8";
-  const disabled=sharedTimerBusy||roomSyncBlocked||!currentPlayer||!hasPlayerSession(data)||!target||sharedTimerFinished(set,target);
+  const disabled=sharedTimerBusy||roomSyncBlocked||!currentPlayer||!hasPlayerSession(data)||!target||sharedTimerFinished(set,target)||isParallelVenueSet(set)&&parallelVenueWaiting(set,target.mi);
   $("timer-start-btn").disabled=disabled;$("timer-reset-btn").disabled=disabled;
 }
 function startTimer(){
@@ -3892,7 +3980,7 @@ function blockConfigFingerprint(set){
     if(!normalized.gameOrders[0])normalized.gameOrders[0]=Array.from({length:count},(_,index)=>(normalized.gameStarts[0]+index)%count);
     return normalized;
   });
-  return JSON.stringify(canonical([set.type,set.sides,set.blocks||[],set.blockCount||0,set.games,set.mode,set.firstRule,set.firstGameRule||null,set.gameFirstRule,matches,set.activeMatchIndex||0,set.firstTargets||{},set.futureGameRevision||0,set.parallelBlocks||false,set.blockActiveMatches||{}]));
+  return JSON.stringify(canonical([set.type,set.sides,set.blocks||[],set.blockCount||0,set.games,set.mode,set.firstRule,set.firstGameRule||null,set.gameFirstRule,matches,set.activeMatchIndex||0,set.firstTargets||{},set.futureGameRevision||0,set.parallelBlocks||false,set.parallelVenueCount||0,set.blockActiveMatches||{}]));
 }
 function hasSetThrows(set){
   return set.matches.some(match=>Object.keys(match).some(key=>(key==="throws"||/^game\d+$/.test(key))&&Array.isArray(match[key])&&match[key].length));
@@ -3916,10 +4004,11 @@ function saveBlockHidden(set,state){
 function captureBlockDraft(){
   const set=data&&data.sets[cur];if(!set)return;
   const state=blockEditorState(set);if(state.busy)return;
-  state.draft={baseline:state.draft?.baseline||blockConfigFingerprint(set),count:parseInt($("solo-block-count").value,10),progressMode:$("league-block-progress").value||"sequential",assignments:Object.fromEntries([...document.querySelectorAll(".solo-block-select")].map(s=>[s.dataset.player,s.value]))};
+  state.draft={baseline:state.draft?.baseline||blockConfigFingerprint(set),count:parseInt($("solo-block-count").value,10),progressMode:$("league-block-progress").value||"sequential",venueCount:parseInt($("parallel-venue-count").value,10)||2,assignments:Object.fromEntries([...document.querySelectorAll(".solo-block-select")].map(s=>[s.dataset.player,s.value]))};
 }
 $("solo-block-assignments").onchange=captureBlockDraft;
-$("league-block-progress").onchange=captureBlockDraft;
+$("league-block-progress").onchange=()=>{captureBlockDraft();const set=data&&data.sets[cur];if(set)renderSoloBlockConfig(set);};
+$("parallel-venue-count").onchange=captureBlockDraft;
 $("reset-block-draft").onclick=()=>{
   const set=data&&data.sets[cur];if(!set)return;
   const state=blockEditorState(set);if(state.busy)return;
@@ -3948,9 +4037,23 @@ function renderSoloBlockConfig(set){
   const defaultCount=isLeagueSet(set.type)?(savedCount||blocks.length||1):(savedCount||maxBlocks);
   const count = Math.max(1, Math.min(maxBlocks, state.draft?.count || defaultCount));
   state.renderedCount=count;
-  $("league-block-progress-setting").classList.toggle("hide",!["solo","league"].includes(set.type)||count<2);
+  const allowParallelProgress=["solo","league"].includes(set.type)&&!(set.type==="solo"&&count===1);
+  $("league-block-progress-setting").classList.toggle("hide",!allowParallelProgress);
   $("league-block-progress").value=state.draft?.progressMode||(set.parallelBlocks?"parallel":"sequential");
+  if(!allowParallelProgress){
+    $("league-block-progress").value="sequential";
+    if(state.draft)state.draft.progressMode="sequential";
+  }
+  const maxVenues=Math.max(1,Math.min(8,Math.floor(set.sides.length/2)));
+  const defaultVenueCount=Math.min(2,maxVenues);
+  const venueCount=Math.max(1,Math.min(maxVenues,parseInt(state.draft?.venueCount||set.parallelVenueCount,10)||defaultVenueCount));
+  $("parallel-venue-count").innerHTML=Array.from({length:maxVenues},(_,index)=>`<option value="${index+1}">${index+1}会場</option>`).join("");
+  $("parallel-venue-count").value=String(venueCount);
+  const showVenueCount=set.type==="league"&&count===1&&$("league-block-progress").value==="parallel";
+  $("parallel-venue-count-setting").classList.toggle("hide",!showVenueCount);
+  $("parallel-venue-count-help").classList.toggle("hide",!showVenueCount);
   $("league-block-progress").disabled=started||state.busy;
+  $("parallel-venue-count").disabled=started||state.busy;
   $("solo-block-count").innerHTML=Array.from({length:maxBlocks},(_,i)=>`<option value="${i+1}">${i+1}ブロック</option>`).join("");
   $("solo-block-count").value = String(count);
   const assigned = new Map();
@@ -3985,7 +4088,7 @@ function randomizeBlockDraft(set,count){
     [groups[0][0],groups[1][0]]=[groups[1][0],groups[0][0]];
     next=assignment();
   }
-  state.draft={baseline:state.draft?.baseline||blockConfigFingerprint(set),count,progressMode:state.draft?.progressMode||$("league-block-progress").value||(set.parallelBlocks?"parallel":"sequential"),assignments:Object.fromEntries(next)};
+  state.draft={baseline:state.draft?.baseline||blockConfigFingerprint(set),count,progressMode:state.draft?.progressMode||$("league-block-progress").value||(set.parallelBlocks?"parallel":"sequential"),venueCount:state.draft?.venueCount||parseInt($("parallel-venue-count").value,10)||parseInt(set.parallelVenueCount,10)||2,assignments:Object.fromEntries(next)};
   state.message=count===1?"全員を1ブロックにまとめました。保存すると反映されます。":"ランダムに再割り当てしました。保存すると反映されます。";
   state.renderKey=null;
   renderSoloBlockConfig(set);
@@ -4053,8 +4156,10 @@ $("save-solo-blocks").onclick = async () => {
     if(blockConfigFingerprint(target)!==baseline)throw Error("設定が更新されています。「保存済み設定に戻す」で最新の内容を読み直してから再編集してください。");
     target.blocks=groups;target.blockCount=count;if(isLeagueSet(target.type))target.gameFirstRule=gameFirstRule;
     target.matches=matches;target.activeMatchIndex=0;
-    target.parallelBlocks=["solo","league"].includes(target.type)&&count>1&&state.draft.progressMode==="parallel";
-    target.blockActiveMatches=target.parallelBlocks?Object.fromEntries(groups.map(block=>[block.name,matches.findIndex(match=>match.blockName===block.name)])):{};
+    target.parallelBlocks=["solo","league"].includes(target.type)&&state.draft.progressMode==="parallel"&&!(target.type==="solo"&&count===1);
+    if(target.parallelBlocks&&target.type==="league"&&count===1)target.parallelVenueCount=Math.max(1,Math.min(maxParallelLeagueVenues(target),parseInt($("parallel-venue-count").value,10)||parseInt(state.draft.venueCount,10)||2));
+    else delete target.parallelVenueCount;
+    target.blockActiveMatches=target.parallelBlocks?Object.fromEntries(parallelBlockOptions(target).map(block=>[block.name,parallelMatchIndices(target,block.name)[0]??0])):{};
   });
   if(saved){
     pendingSoloBlockCount = null;
@@ -4495,10 +4600,12 @@ function renderSetInput(context){
   $("pad").style.display = myTurn ? "contents" : "none";
   $("score-pad-layout").classList.toggle("timer-only",!myTurn);
   $("input-lock-msg").style.display = myTurn ? "none" : "block";
-  $("input-lock-msg").textContent=set.archived?"中断保存済みのため、記録は閲覧のみです。":"🔒 現在はあなたのチーム（またはあなた）の番ではないため、スコア入力できません";
+  const waitingForVenueRound=isParallelVenueSet(set)&&parallelVenueWaiting(set,activeIdx);
+  $("input-lock-msg").textContent=set.archived?"中断保存済みのため、記録は閲覧のみです。":waitingForVenueRound?"前のラウンドの試合がすべて終了するまで、この会場では次の試合を開始できません。":"🔒 現在はあなたのチーム（またはあなた）の番ではないため、スコア入力できません";
 
   if(set.archived){stopTimer();$("turn").textContent="中断保存済み（入力不可）";}
-  else if(S.over||parallelBlockFinished(set)){stopTimer(); $("turn").textContent=S.over?"セット終了":"このブロックは終了しました";}
+  else if(S.over||parallelBlockFinished(set)){stopTimer(); $("turn").textContent=S.over?"セット終了":isParallelVenueSet(set)?"この会場の試合は終了しました":"このブロックは終了しました";}
+  else if(waitingForVenueRound){$("turn").textContent="前のラウンドの試合終了を待っています";}
   else if(matchOver)$("turn").textContent="この対戦は "+(isTeamSet(set.type)?"":"👤")+customSides[matchWinnerIdx].name+" の勝利！";
   else if(curDone)$("turn").textContent="このゲームは "+(isTeamSet(set.type)?"":"👤")+customSides[currentMatchRes.winner].name+" の勝ち！「次のゲームへ進む」を押してください";
   else{
@@ -4512,7 +4619,7 @@ function renderSetInput(context){
 
 function renderSetResults(context){
   const {set}=context;
-  const resultsHtml=`<table><tr>${set.type==="solo"||set.type==="league"?"<th>ブロック</th><th>試合</th>":"<th>試合</th>"}<th>ゲーム</th><th>先攻</th><th>対戦・得点</th><th>勝者</th></tr>`+
+  const resultsHtml=`<table><tr>${set.type==="solo"||set.type==="league"?`<th>${isParallelVenueSet(set)?"会場":"ブロック"}</th><th>試合</th>`:"<th>試合</th>"}<th>ゲーム</th><th>先攻</th><th>対戦・得点</th><th>勝者</th></tr>`+
     getResultsBodyHTML(set)+"</table>";
   setHTMLIfChanged($("results"),resultsHtml);
 
@@ -4569,7 +4676,73 @@ function renderStatsContent(){
   setHTMLIfChanged($("stats"),"<table><tr><th class='l'>名前</th><th>ゲーム数</th><th>勝</th><th>勝率</th><th>セット優勝</th><th>投球</th><th>総得点</th><th>平均点</th><th>0点</th><th>0点率</th></tr>"+
     T.map(t=>`<tr><td class="l">${esc(t.name)}</td><td>${t.played}</td><td>${t.win}</td><td>${t.played?Math.round(t.win/t.played*100)+"%":"-"}</td><td>${t.setWin}</td><td>${t.n}</td><td>${t.pts}</td><td>${t.n?(t.pts/t.n).toFixed(1):"-"}</td><td>${t.zero}</td><td>${t.n?(t.zero/t.n*100).toFixed(1)+"%":"-"}</td></tr>`).join("")+"</table>"+
     "<p class='pl'>「ゲーム数」は決着したゲームの参加数、「勝」はそのうち勝利したゲーム数です。中断保存したセットは決着済みゲームだけを集計し、セット優勝には加算しません。総得点は集計対象の投球で獲得した得点の合計、平均点は1投あたりの得点です。0点率は0点回数÷投球数の割合です。</p>");
+  renderStatsGameAdjustments();
 
+}
+let statsGameAdjustBusy=false;
+function renderStatsGameAdjustments(){
+  const rows=[];
+  (data?.sets||[]).forEach(set=>{
+    (set.matches||[]).forEach((match,matchIndex)=>{
+      if(match.skipped)return;
+      const sides=match.customSides||match.sides||[];
+      recordedGameIndices(match).forEach(gameIndex=>{
+        const throws=getGameThrows(match,gameIndex);
+        if(!throws.length)return;
+        const result=replay(sides,throws,getGameStart(match,gameIndex),isTeamSet(set.type),set.missRule,set.overRule,getGameSideOrder(match,gameIndex));
+        const contributes=!(set.archived&&result.winner===null);
+        const excluded=isGameExcludedFromStats(match,gameIndex);
+        const scheduled=(resultGameSchedule(match,set)||[]).find(item=>item.index===gameIndex);
+        const gameName=`${gameIndex+1}${scheduled?.extension?"（延長）":scheduled?.added?"（追加）":""}`;
+        const matchName=`${match.blockName?esc(match.blockName)+"・":""}試合${matchIndex+1}`;
+        const score=result.st.map((side,index)=>`${esc(sideDisplayName(set,sides[index]))} ${side.score}点`).join(" / ");
+        const winner=result.winner===null?"未決着":esc(sideDisplayName(set,sides[result.winner]));
+        const status=!contributes?"集計対象外（中断・未決着）":excluded?"通算から除外中":result.winner===null?"進行中": "集計中";
+        const action=currentPlayer&&isAdmin()&&contributes?`<button type="button" class="sub" data-toggle-stats-game="1" data-set-id="${esc(set.id)}" data-match-index="${matchIndex}" data-game-index="${gameIndex}" data-exclude="${excluded?"0":"1"}" ${statsGameAdjustBusy?"disabled":""}>${excluded?"通算に戻す":"集計から削除"}</button>`:"";
+        rows.push(`<tr><td>${esc(set.name||"名称なし")}</td><td>${matchName}</td><td>${gameName}</td><td>${score}</td><td>${winner}</td><td>${status}</td><td>${action}</td></tr>`);
+      });
+    });
+  });
+  $("stats-game-adjust-list").innerHTML=rows.length?`<div style="overflow-x:auto"><table><tr><th>セット</th><th>試合</th><th>ゲーム</th><th>対戦スコア</th><th>勝者</th><th>状態</th><th>操作</th></tr>${rows.join("")}</table></div>${isAdmin()?"":"<p class='pl'>集計の変更は管理者のみ操作できます。</p>"}`:"<p class='pl'>通算成績に反映できる投球記録のあるゲームはありません。</p>";
+  $("stats-game-adjust-list").querySelectorAll("[data-toggle-stats-game]").forEach(button=>button.onclick=()=>toggleStatsGameInclusion(button));
+}
+async function toggleStatsGameInclusion(button){
+  if(statsGameAdjustBusy)return;
+  if(!isAdmin()){alert("通算成績の変更はPIN認証済みの管理者（佐藤）だけが行えます。");return;}
+  if(roomSyncBlocked){alert("最新の部屋データを受信してから操作してください。");return;}
+  const setId=button.dataset.setId,matchIndex=Number(button.dataset.matchIndex),gameIndex=Number(button.dataset.gameIndex),exclude=button.dataset.exclude==="1";
+  if(!setId||!Number.isSafeInteger(matchIndex)||matchIndex<0||!Number.isSafeInteger(gameIndex)||gameIndex<0)return;
+  const localSet=data?.sets?.find(item=>String(item.id)===setId),localMatch=localSet?.matches?.[matchIndex];
+  if(!localMatch||isGameExcludedFromStats(localMatch,gameIndex)===exclude)return;
+  const sides=localMatch.customSides||localMatch.sides||[],result=replay(sides,getGameThrows(localMatch,gameIndex),getGameStart(localMatch,gameIndex),isTeamSet(localSet.type),localSet.missRule,localSet.overRule,getGameSideOrder(localMatch,gameIndex));
+  const decision=exclude?"このゲームを部屋の通算成績から除外します。投球履歴・試合結果・勝敗は残ります。":"このゲームを部屋の通算成績へ戻します。";
+  if(!confirm(`${localSet.name||"名称なし"}／試合${matchIndex+1}／ゲーム${gameIndex+1}：${decision}\nよろしいですか？`))return;
+  const authRoom=room,authCreated=data.created,expectedExcluded=!exclude;
+  statsGameAdjustBusy=true;renderStatsGameAdjustments();
+  try{
+    const savedSets=await runTransaction(db,async tx=>{
+      const ref=doc(db,"rooms",authRoom),snapshot=await tx.get(ref);
+      if(!snapshot.exists())throw Error("部屋が見つかりません。");
+      const latest=snapshot.data();
+      if(room!==authRoom||!isAdmin()||latest.created!==authCreated)throw Error("部屋または管理者の状態が変わりました。再読込してください。");
+      const set=latest.sets?.find(item=>String(item.id)===setId),match=set?.matches?.[matchIndex];
+      if(!match||match.skipped||!getGameThrows(match,gameIndex).length)throw Error("対象ゲームが見つからないか、記録が変更されています。再読込してください。");
+      if(isGameExcludedFromStats(match,gameIndex)!==expectedExcluded)throw Error("別の端末でこのゲームの集計設定が変更されました。画面を更新して確認してください。");
+      const latestSides=match.customSides||match.sides||[];
+      const latestResult=replay(latestSides,getGameThrows(match,gameIndex),getGameStart(match,gameIndex),isTeamSet(set.type),set.missRule,set.overRule,getGameSideOrder(match,gameIndex));
+      if(set.archived&&latestResult.winner===null)throw Error("中断未決着のゲームは、すでに通算成績の対象外です。");
+      const profile=firestoreCapacityProfile(ref.path||"rooms/"+authRoom,latest);
+      const before=new Map(latest.sets.map(item=>[item.id,JSON.stringify(item)]));
+      const excludedGames=Array.isArray(match.statsExcludedGames)?match.statsExcludedGames.filter(Number.isSafeInteger):[];
+      const next=exclude?[...new Set([...excludedGames,gameIndex])]:excludedGames.filter(index=>index!==gameIndex);
+      if(next.length)match.statsExcludedGames=next.sort((a,b)=>a-b);else delete match.statsExcludedGames;
+      stampChangedSets(latest,before,Date.now());
+      capacityUpdate(tx,ref,latest,{sets:latest.sets},profile);
+      return structuredClone(latest.sets);
+    });
+    if(room===authRoom&&data){data={...data,sets:savedSets};historyStatusSignature="";sig="";render();}
+  }catch(error){alert("ゲームの通算集計を変更できませんでした："+(error.message||"通信状態を確認してください。"));}
+  finally{statsGameAdjustBusy=false;if(data&&view==="stats")renderStatsContent();}
 }
 let historyRenderError="",historyLeaving=false;
 function historyTSVCell(value){
