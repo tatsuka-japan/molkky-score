@@ -111,6 +111,32 @@ button,button.sub,button.go{font-size:var(--text-action);font-weight:600;line-he
 button.tab{font-size:var(--text-tab);font-weight:600;}
 button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-size:var(--text-compact);font-weight:600;line-height:1.4;}
 .grid button,#pad button{font-size:22px;font-weight:600;}
+.room-card{padding:10px;}
+.room-overview{display:grid;grid-template-columns:minmax(108px,auto) minmax(0,1fr);gap:8px 12px;align-items:center;}
+.room-overview-code,.room-overview-event{min-width:0;}
+.room-overview-code>.pl{display:block;margin:0;}
+.room-overview-event{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;}
+#room-subtitle{margin:0!important;overflow-wrap:anywhere;}
+#room-subtitle-edit{margin:0!important;min-width:0;}
+#room-subtitle-edit>summary{min-height:24px;white-space:nowrap;}
+#room-subtitle-edit>p{margin:4px 0;}
+#room-subtitle-edit>label{margin-top:2px;}
+#room-subtitle-edit input{margin:2px 0;}
+.room-user-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:8px;}
+.room-user-row>label{display:flex;align-items:center;gap:6px;margin:0;}
+.room-user-row>.room-turn-control{flex:1 1 250px;line-height:1.35;}
+.room-user-row select{width:auto;min-width:105px;margin:0;}
+.room-secondary-row{display:flex;align-items:flex-start;gap:8px;margin-top:6px;}
+.room-secondary-row>details{flex:1 1 auto;min-width:0;}
+.room-secondary-row>details>div:first-of-type{display:flex;align-items:center;gap:6px;}
+.room-secondary-row>details input{flex:1 1 auto;width:auto!important;min-width:0;margin:4px 0;}
+.room-secondary-row>details button{flex:0 0 auto;}
+.room-secondary-row>#leave{flex:0 0 auto;margin:0!important;padding:7px 12px;font-size:14px;}
+@media(max-width:420px){
+  .room-overview{grid-template-columns:88px minmax(0,1fr);gap:6px 8px;}
+  .room-user-row{gap:6px 10px;}
+  .room-user-row>.room-turn-control{flex-basis:100%;}
+}
 </style>
 </head>
 <body>
@@ -126,7 +152,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 </div>
 <div id="content" hidden>
-<h1>🎯 モルック スコア <span class="ver-badge">v3.47</span></h1>
+<h1>🎯 モルック スコア <span class="ver-badge">v3.48</span></h1>
 <p id="app-lock-status" class="pl" role="status" hidden></p>
 <div id="storage-warning" class="card hide" role="status" aria-live="polite"></div>
 <div id="home">
@@ -161,11 +187,12 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <div id="game" class="hide">
 <div id="room-sync-panel" class="card hide" role="status" aria-live="polite"><span id="room-sync-message"></span> <button type="button" id="reconnect-room" class="sub">再接続</button></div>
 <div id="room-capacity-status" class="pl" role="status" aria-live="polite"></div>
-<div class="card">
-<span class="pl">部屋コード</span>
-<span class="big" id="rc"></span>
-<div id="room-subtitle" class="pl" style="font-weight:600;margin-top:4px;"></div>
-<details id="room-subtitle-edit" class="hide" style="margin:8px 0;">
+<div class="card room-card">
+<div class="room-overview">
+<div class="room-overview-code"><span class="pl">部屋コード</span><span class="big" id="rc"></span></div>
+<div class="room-overview-event">
+<div id="room-subtitle" class="pl" style="font-weight:600;"></div>
+<details id="room-subtitle-edit" class="hide">
 <summary class="disclosure-summary">🏷️ イベント名を編集</summary>
 <p class="pl">管理者（佐藤）のみ変更できます。保存済みの通算成績にも反映します。</p>
 <label>大会名など（80文字まで）
@@ -174,13 +201,18 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <button type="button" class="sub" id="room-subtitle-save">イベント名を保存</button>
 <p id="room-subtitle-status" class="pl" role="status" aria-live="polite"></p>
 </details>
-<span class="pl">自分は</span>
-<select id="me" style="width:auto"></select>
-<label style="margin-top:6px;"><input type="checkbox" id="restrict-my-turn" checked> 🔒 自分のチーム（または自分）の番のときだけ入力する</label>
-<details><summary class="disclosure-summary">👥 部屋の参加者を追加</summary><div><input id="addname" type="text" placeholder="参加者を追加" style="width:60%"> <button class="sub" id="addbtn">追加</button></div>
+</div>
+</div>
+<div class="room-user-row">
+<label>自分は <select id="me" style="width:auto"></select></label>
+<label class="room-turn-control"><input type="checkbox" id="restrict-my-turn" checked> 🔒 自分のチーム（または自分）の番のときだけ入力する</label>
+</div>
+<div class="room-secondary-row">
+<details><summary class="disclosure-summary">👥 部屋の参加者を追加</summary><div><input id="addname" type="text" placeholder="参加者を追加"> <button class="sub" id="addbtn">追加</button></div>
 <div id="addname-status" class="pl" role="status" aria-live="polite"></div>
 </details>
-<button class="sub" id="leave" style="margin-top:6px">退出</button>
+<button class="sub" id="leave">退出</button>
+</div>
 </div>
 <div id="tabs"></div>
 <div id="v-new" class="hide">
