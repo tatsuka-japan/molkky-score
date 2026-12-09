@@ -137,6 +137,8 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
   .room-user-row{gap:6px 10px;}
   .room-user-row>.room-turn-control{flex-basis:100%;}
 }
+.league-playoff-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;}
+.league-playoff-actions button{width:auto;}
 </style>
 </head>
 <body>
@@ -152,7 +154,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 </div>
 <div id="content" hidden>
-<h1>🎯 モルック スコア <span class="ver-badge">v3.48</span></h1>
+<h1>🎯 モルック スコア <span class="ver-badge">v3.57</span></h1>
 <p id="app-lock-status" class="pl" role="status" hidden></p>
 <div id="storage-warning" class="card hide" role="status" aria-live="polite"></div>
 <div id="home">
@@ -361,7 +363,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <div class="card" id="input-lock-msg" style="color:#c33;font-weight:bold;text-align:center;display:none;">
 🔒 現在はあなたのチーム（またはあなた）の番ではないため、スコア入力できません
 </div>
-<div class="card"><b>📜 この試合の投球履歴</b><div id="log" class="pl"></div></div>
+<div class="card"><b>📜 <span id="throw-log-title">この試合の投球履歴</span></b><div id="log" class="pl"></div></div>
 <div class="card"><b>📋 試合結果</b><div id="results"></div></div>
 <details id="tournament-overview" class="card hide" style="background:#faf8f5;">
 <summary class="disclosure-summary" id="toggle-tournament-overview" aria-expanded="false"><b id="tournament-overview-title">🌳 トーナメント表 / 対戦スケジュール</b></summary>
@@ -729,7 +731,7 @@ function setHTMLIfChanged(element,html){
 let throwLogCache=null;
 function getThrowLogHTML(set,match,gameIndex,list,selectedIndex){
   const sides=match.customSides||match.sides;
-  const key=JSON.stringify([sides,list,match.rankStages||[],getGameStart(match,gameIndex),getGameSideOrder(match,gameIndex),set.type,set.missRule,set.overRule]);
+  const key=JSON.stringify([sides,list,match.rankStages||[],getGameStart(match,gameIndex),getGameSideOrder(match,gameIndex),set.type,set.missRule,set.overRule,isParallelBlockSet(set)?selectedParallelBlock(set):""]);
   if(!throwLogCache||throwLogCache.key!==key){
     const rows=[];
     replay(sides,list,getGameStart(match,gameIndex),isTeamSet(set.type),set.missRule,set.overRule,getGameSideOrder(match,gameIndex),(side,player,scores)=>{
@@ -1504,11 +1506,14 @@ function getMatchResultRowsHTML(match,set,matchIndex,blockGroup,matchGroup){
   }).join("");
 }
 
-function getResultsBodyHTML(set){
-  if(set.type!=="solo"&&set.type!=="team"&&set.type!=="league")return set.matches.map((match,index)=>getMatchResultRowsHTML(match,set,index)).join("");
+function getResultsBodyHTML(set,visibleIndices=null){
+  const visible=visibleIndices===null?null:new Set(visibleIndices);
+  const isVisible=index=>!visible||visible.has(index);
+  if(set.type!=="solo"&&set.type!=="team"&&set.type!=="league")return set.matches.map((match,index)=>isVisible(index)?getMatchResultRowsHTML(match,set,index):"").join("");
   if(isParallelVenueSet(set)){
     const venues=new Map();
     set.matches.forEach((match,index)=>{
+      if(!isVisible(index))return;
       const venue=parallelVenueForMatch(set,index)||0;
       if(!venues.has(venue))venues.set(venue,[]);
       venues.get(venue).push({match,index});
@@ -1520,6 +1525,7 @@ function getResultsBodyHTML(set){
   }
   const groups=new Map();
   set.matches.forEach((match,index)=>{
+    if(!isVisible(index))return;
     if(isObsoletePendingTotalTiebreak(set,match))return;
     const key=resultBlockKey(match);
     if(!groups.has(key))groups.set(key,[]);
@@ -2032,9 +2038,9 @@ function rememberLeagueConsolationChoice(event){
 $("v-set").addEventListener("change",rememberLeagueConsolationChoice);
 function renderLeaguePlayoffPanel(set){
   const existing=data.sets.find(item=>item.sourceLeagueSetId===set.id);
-  if(existing)return `<div class="card" style="border:1px solid #2a9d3a;"><b>🏆 決勝トーナメント作成済み</b><p class="pl">${esc(existing.name)}として作成されています。</p><button type="button" id="open-league-playoff">決勝トーナメントを開く</button></div>`;
+  if(existing)return `<details class="card" style="border:1px solid #2a9d3a;"><summary class="disclosure-summary"><b>🏆 決勝トーナメント作成済み</b></summary><p class="pl">${esc(existing.name)}として作成されています。</p><button type="button" id="open-league-playoff">決勝トーナメントを開く</button></details>`;
   const total=set.sides.length;
-  if(total<3)return `<div class="card"><b>🏆 決勝トーナメント</b><p class="pl">進出人数が3人・チーム以上になった場合に作成できます。</p></div>`;
+  if(total<3)return `<details class="card"><summary class="disclosure-summary"><b>🏆 決勝トーナメント作成</b></summary><p class="pl">進出人数が3人・チーム以上になった場合に作成できます。</p></details>`;
   const countChoice=leagueQualifierChoices.get(JSON.stringify([room,set.id]))||(total<=16?"all":"16");
   const options=[];
   for(let count=3;count<=Math.min(total,16);count++)options.push(`<option value="${count}" ${String(count)===countChoice?"selected":""}>上位${count}人・チーム</option>`);
@@ -2043,7 +2049,8 @@ function renderLeaguePlayoffPanel(set){
   const exchangeChoice=leagueConsolationChoices.get(JSON.stringify([room,set.id]))||"yes";
   const drawChoice=leagueDrawChoices.get(JSON.stringify([room,set.id]))||defaultLeagueDrawMode(set);
   return `<div class="card" style="border:1px solid #2a9d3a;">
-    <b>🏆 決勝トーナメントを作成</b>
+  <details>
+    <summary class="disclosure-summary"><b>🏆 決勝トーナメント作成</b></summary>
     <p class="pl">リーグ順位を使って別セットを作成します。トーナメントのゲーム数・判定ルールはリーグと別に設定できます。</p>
     <label>敗者交流戦 <select id="league-playoff-consolation"><option value="yes" ${exchangeChoice==="yes"?"selected":""}>あり（標準）</option><option value="none" ${exchangeChoice==="none"?"selected":""}>なし</option></select></label><p class="pl">3位決定戦は残します。9～16人・チームは交流戦なしに固定し、敗退ラウンドごとの同率順位を表示します。</p>
     <label>進出人数 <select id="league-playoff-count">${options.join("")}</select></label>
@@ -2059,7 +2066,8 @@ function renderLeaguePlayoffPanel(set){
     <label>組合せ方法 <select id="league-playoff-draw"><option value="cross" ${drawChoice==="cross"?"selected":""}>ブロック間対戦を優先</option><option value="ranked" ${drawChoice==="ranked"?"selected":""}>順位順シード</option><option value="random" ${drawChoice==="random"?"selected":""}>ランダム抽選</option></select></label>
     <label>初戦の先攻 <select id="league-playoff-first"><option value="seed">順位上位を先攻</option><option value="lower">順位下位を先攻</option><option value="random">ランダム</option><option value="manual">手動（じゃんけん後に順番保存）</option></select></label>
     <p class="pl">「ブロック間対戦を優先」は、同じブロックの対戦を避ける配置です。「順位順シード」は順位上位同士が早い段階で当たりにくい配置、「ランダム抽選」は進出者の組合せを毎回抽選します。3ブロック以上では、進出者を勝率、1試合あたり得失点差、1試合あたり総得点で比較します。</p>
-    <button type="button" id="create-league-playoff">決勝トーナメントを作成</button>
+  </details>
+  <div class="league-playoff-actions"><button type="button" id="create-league-playoff">決勝トーナメントを作成</button></div>
   </div>`;
 }
 
@@ -5367,7 +5375,12 @@ function renderSetResults(context){
 }
 
 function renderSetThrowLog(context){
-  const {set,m,gIdx,throwsList}=context;
+  const {set,m,gIdx,throwsList,activeIdx}=context;
+  const title=$("throw-log-title");
+  if(title){
+    const scope=isParallelBlockSet(set)?`${selectedParallelBlock(set)}・第${m.round||activeIdx+1}試合・ゲーム${gIdx+1}`:"";
+    title.textContent=scope?`この試合の投球履歴（${scope}）`:"この試合の投球履歴";
+  }
   setHTMLIfChanged($("log"),getThrowLogHTML(set,m,gIdx,throwsList,selectedThrow?.index));
 }
 
