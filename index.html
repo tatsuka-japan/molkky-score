@@ -45,6 +45,7 @@ button#timer-start-btn.timer-paused{background:#b7791f}
 button#timer-reset-btn,#leave,#delete-unstarted-set,.home-member-chip button[data-home-action="remove"],[data-set-member-remove],[data-delete-unstarted-set],[data-zero-room-delete]{background:#b42318;color:#fff}
 button#archive-set,#home-cleanup{background:#b7791f;color:#fff}
 button#add-home-member,#addbtn,#set-member-add,#add-opponent-btn,#save-solo-blocks,#save-order,#save-future-games,#set-members-save,#history-save{background:#237a3e;color:#fff}
+button#history-load{position:relative;top:4px}
 button#random-team-assign,button#random-solo-blocks{background:#6952a3;color:#fff}
 button#return-live,#reconnect-room,#open-league-playoff,#create-league-playoff,#history-load,#history-rooms-load{background:#3b6ea8;color:#fff}
 button#copystats,#history-copy,#copyset,#undo,#reset-block-draft{background:#5b6574;color:#fff}
@@ -125,7 +126,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 </div>
 <div id="content" hidden>
-<h1>🎯 モルック スコア <span class="ver-badge">v3.38</span></h1>
+<h1>🎯 モルック スコア <span class="ver-badge">v3.47</span></h1>
 <p id="app-lock-status" class="pl" role="status" hidden></p>
 <div id="storage-warning" class="card hide" role="status" aria-live="polite"></div>
 <div id="home">
@@ -146,6 +147,9 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <input id="new-home-member" type="text" placeholder="新しいメンバーの名前" style="margin:0;">
 <button type="button" class="sub" id="add-home-member" style="padding:6px 12px;">追加</button>
 </div>
+<label style="margin-top:12px;">イベント名（任意）
+<input id="new-room-subtitle" type="text" maxlength="80" placeholder="例: 春季モルック大会" style="margin-top:4px;">
+</label>
 <label style="margin-top:12px;">部屋のパスワード（4桁など・空欄でもOK）
 <input id="new-room-pass" type="password" inputmode="numeric" maxlength="4" placeholder="例: 1234" style="margin-top:4px;">
 </label>
@@ -160,6 +164,16 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <div class="card">
 <span class="pl">部屋コード</span>
 <span class="big" id="rc"></span>
+<div id="room-subtitle" class="pl" style="font-weight:600;margin-top:4px;"></div>
+<details id="room-subtitle-edit" class="hide" style="margin:8px 0;">
+<summary class="disclosure-summary">🏷️ イベント名を編集</summary>
+<p class="pl">管理者（佐藤）のみ変更できます。保存済みの通算成績にも反映します。</p>
+<label>大会名など（80文字まで）
+<input id="room-subtitle-input" type="text" maxlength="80" placeholder="例: 春季モルック大会" style="margin-top:4px;">
+</label>
+<button type="button" class="sub" id="room-subtitle-save">イベント名を保存</button>
+<p id="room-subtitle-status" class="pl" role="status" aria-live="polite"></p>
+</details>
 <span class="pl">自分は</span>
 <select id="me" style="width:auto"></select>
 <label style="margin-top:6px;"><input type="checkbox" id="restrict-my-turn" checked> 🔒 自分のチーム（または自分）の番のときだけ入力する</label>
@@ -178,7 +192,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <option value="team_tournament">団体戦（トーナメント / 3～16チーム）</option>
 <option value="solo">個人戦（フリー）</option>
 <option value="tournament">個人戦（トーナメント / 3～16人）</option>
-<option value="league">個人戦（総当たりリーグ）</option>
+<option value="league">個人戦（リーグ）</option>
 </select></label>
 <div id="n-team">
 <label style="margin-top:8px;">チーム数 
@@ -195,6 +209,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <label style="margin:0; ">対戦相手の人数: <input id="opponent-size" type="number" min="1" max="10" value="2" style="width:70px; display:inline-block; margin:0; padding:4px;"></label>
 <button type="button" class="sub" id="add-opponent-btn" style="padding:6px 12px;">＋ 匿名対戦チームをセット</button>
 </div>
+<button type="button" class="sub hide" id="remove-opponent-btn" style="padding:6px 12px;margin-top:6px;">匿名チームを解除</button>
 </details>
 <p class="pl">各チームのメンバーを確認・調整してください。（[UP][DOWN]で順番変更可）</p>
 <div id="team-containers"></div>
@@ -305,9 +320,10 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <button class="sub hide" id="finish-game">このゲームを終了</button>
 <button class="sub hide" id="waive-total-tiebreak" type="button">決定戦を行わず同率1位で終了</button></p>
 <p><button class="sub" id="undo">修正</button>
-<button class="sub" id="return-live">最新</button><span id="edit-throw-status" role="status"></span>
+<button class="sub" id="return-live">最新</button>
 <button class="sub hide" id="archive-set">中断終了</button>
 <button class="sub hide" id="delete-unstarted-set">削除</button></p>
+<div id="edit-throw-status" class="pl" role="status" aria-live="polite" style="margin:4px 0;"></div>
 </div>
 </div>
 <div class="card" id="input-lock-msg" style="color:#c33;font-weight:bold;text-align:center;display:none;">
@@ -352,7 +368,8 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <p><button id="history-copy" class="sub" disabled>生涯・期間別成績をコピー（Excel用）</button></p><p id="history-read-status" role="status"></p><div id="history-results"></div>
 <details id="history-rooms-panel" style="margin-top:12px;">
 <summary class="disclosure-summary">🏠 これまでの部屋履歴</summary>
-<p class="pl">保存記録と、Firestoreに残っている部屋を日付・部屋別に表示します。参加者は保存記録と部屋の参加者情報から表示します。日付は保存時の開催日、未保存の部屋は作成日（日本時間）です。成立ゲーム数は勝敗が決まったゲームだけを数え、途中・スキップは除きます。古い保存記録の不明分は、部屋情報の読込または終了セットの再保存で反映できます。期間指定は成績表と共通です。9999は除きます。</p>
+<p class="pl">保存記録と、Firestoreに残っている部屋を日付・部屋別に表示します。参加者は保存記録と部屋の参加者情報から表示します。日付は保存時の開催日、未保存の部屋は作成日（日本時間）です。成立ゲーム数は勝敗が決まったゲームだけを数え、途中・スキップは除きます。古い保存記録の不明分は、部屋情報の読込または終了セットの再保存で反映できます。年月フィルターはこの部屋履歴だけに適用されます。9999は除きます。</p>
+<p><label>部屋履歴の年月 <input type="month" id="history-rooms-month"></label> <button type="button" class="sub" id="history-rooms-month-clear">全期間</button></p>
 <p><button type="button" id="history-rooms-load" class="sub">未保存の部屋も読込・更新</button></p>
 <p id="history-rooms-status" class="pl" role="status">未保存分は上のボタンで読み込めます。未保存分は生涯成績の集計には含めません。</p>
 <div id="history-sources" class="pl" style="white-space:pre-line;overflow-wrap:anywhere;">保存記録を読み込むと表示されます。</div>
@@ -638,6 +655,7 @@ let isScheduleHidden = true;
 let isBlockConfigHidden = false;
 let tournamentModeManuallySet = false;
 let selectedThrow=null;
+let correctionButtonsLocked=false;
 let nextStepBusy=false;
 let continueGameBusy=false,finishGameBusy=false;
 let waiveTotalTiebreakBusy=false;
@@ -670,7 +688,7 @@ function updateScoreSaveUI(){
   $("save-order").disabled=busy||!!data?.sets[cur]&&hasSetThrows({matches:[data.sets[cur].matches[activeMatchIndexFor(data.sets[cur])]]});
   $("pad").setAttribute("aria-busy",String(busy));
   $("pad").querySelectorAll("button").forEach(button=>{button.disabled=busy;});
-  for(const id of ["undo","return-live","next","continue-game","finish-game","waive-total-tiebreak","archive-set"]){const button=$(id);button.disabled=busy||(id==="next"&&nextStepBusy)||(id==="continue-game"&&(!currentPlayer||continueGameBusy))||(id==="finish-game"&&(!currentPlayer||finishGameBusy))||(id==="waive-total-tiebreak"&&(!currentPlayer||waiveTotalTiebreakBusy))||(id==="archive-set"&&archiveSetBusy)||(id==="undo"&&!!data?.sets[cur]?.archived);}
+  for(const id of ["undo","return-live","next","continue-game","finish-game","waive-total-tiebreak","archive-set"]){const button=$(id);button.disabled=busy||(id==="next"&&nextStepBusy)||(id==="continue-game"&&(!currentPlayer||continueGameBusy))||(id==="finish-game"&&(!currentPlayer||finishGameBusy))||(id==="waive-total-tiebreak"&&(!currentPlayer||waiveTotalTiebreakBusy))||(id==="archive-set"&&archiveSetBusy)||((id==="undo"||id==="return-live")&&correctionButtonsLocked);}
 }
 function setHTMLIfChanged(element,html){
   if(element._scoreHTML===html)return;
@@ -1552,6 +1570,23 @@ let teamAssignments = Object.create(null);
 let teamOrder = {};
 // チームへの所属と、チーム内の投球順は別々に保持する。
 const teamMemberOrder=Object.create(null);
+let anonymousTeamDraft=null;
+function isAnonymousTeamMemberName(name,teamName){
+  if(typeof name!=="string")return false;
+  if(teamName)return name.startsWith(`${teamName}の`)&&/^\d+人目$/.test(name.slice(`${teamName}の`.length));
+  return /^.+の\d+人目$/.test(name);
+}
+function removeAnonymousDraftMembers(names){
+  const removing=new Set(names||[]);
+  if(!removing.size)return;
+  for(const assignments of Object.values(teamAssignments))for(const name of removing)delete assignments[name];
+  for(const orders of Object.values(teamMemberOrder))for(const [index,order] of Object.entries(orders))orders[index]=order.filter(name=>!removing.has(name));
+  const usedInSavedSet=name=>(data?.sets||[]).some(set=>{
+    const sides=[...(set.sides||[]),...(set.matches||[]).flatMap(match=>[...(match.sides||[]),...(match.customSides||[])])];
+    return sides.some(side=>(side?.players||[]).includes(name));
+  });
+  data.players=data.players.filter(name=>!removing.has(name)||usedInSavedSet(name));
+}
 
 function scoreSideKey(side, type) {
   return isTeamSet(type) ? `team:${side.name}` : `player:${side.players[0] || side.name}`;
@@ -1630,6 +1665,11 @@ function canOfferDecisionWaiver(set,match,matchIndex){
     !match.totalTiebreakWaived&&!match.leaguePlayoffWaived&&(!!match.totalTiebreak||!!match.leaguePlayoff)&&
     !hasSetThrows({matches:[match]})&&getCurrentDecisionWaiverLeaders(set,match,matchIndex).length>=2;
 }
+function canonicalDecisionWaiverValue(value){
+  if(Array.isArray(value))return value.map(canonicalDecisionWaiverValue);
+  if(value&&typeof value==="object")return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonicalDecisionWaiverValue(value[key])]));
+  return value;
+}
 function decisionWaiverToken(set,matchIndex){
   const match=set?.matches?.[matchIndex];if(!match)return "";
   const matches=set.matches.map(item=>({
@@ -1638,9 +1678,10 @@ function decisionWaiverToken(set,matchIndex){
     games:recordedGameIndices(item).map(index=>[index,getGameThrows(item,index),getGameStart(item,index),getGameSideOrder(item,index)]),
     gamesToPlay:item.gamesToPlay||null
   }));
-  return JSON.stringify([set.id,set.type,set.mode,set.blocks||[],set.missRule||null,set.overRule||null,set.sides,matches,matchIndex,
+  // Firestoreと手元のオブジェクトでプロパティ順が違っても、同じ内容なら同じ確認トークンになる。
+  return JSON.stringify(canonicalDecisionWaiverValue([set.id,set.type,set.mode,set.blocks||[],set.missRule||null,set.overRule||null,set.sides,matches,matchIndex,
     getCurrentDecisionWaiverLeaders(set,match,matchIndex).map(side=>side.name).sort()
-  ]);
+  ]));
 }
 
 function leagueVenueOrderCandidates(pairs){
@@ -2301,6 +2342,7 @@ function prepareNewSetParticipants(){
       previous.edited=true;previous.key=key;sig="";return;
     }
   }
+  if(anonymousTeamDraft){removeAnonymousDraftMembers(anonymousTeamDraft.names);anonymousTeamDraft=null;}
   newSetParticipantDefaults={key,sourceIdentity:JSON.stringify([room,last.id]),initialNames:[...names],selected:new Set(names),edited:false};
   $("solo-containers").innerHTML="";$("team-containers").innerHTML="";
   // 前セットに含まれない人を、古い作成画面の割り当てから除く。
@@ -2312,6 +2354,8 @@ function prepareNewSetParticipants(){
       if(teamIndex<0||teamIndex>=count||used.has(teamIndex))teamIndex=Array.from({length:count},(_,i)=>i).find(i=>!used.has(i));
       used.add(teamIndex);side.players.forEach(name=>teamAssignments[count][name]=teamIndex);teamMemberOrder[count][teamIndex]=[...side.players];return teamIndex;
     });
+    const tail=last.sides[count-1],tailPlayers=tail?.players||[];
+    if(tailPlayers.length&&tailPlayers.every(name=>isAnonymousTeamMemberName(name,tail.name)))anonymousTeamDraft={teamCount:count,originalTeamCount:count,addedTeam:false,size:tailPlayers.length,names:[...tailPlayers]};
     $("teamcount").dataset.preferredCount=String(count);
     $("teamcount").value=String(count);
   }
@@ -2386,14 +2430,15 @@ function syncTeamCountOptions(busyMembers){
   delete control.dataset.preferredCount;
   const possible=limits.max>=limits.min;
   const count=possible?Math.min(limits.max,Math.max(limits.min,Number.isInteger(requested)&&requested>=2?requested:limits.min)):limits.min;
+  const anonymousActive=anonymousTeamDraft?.teamCount===count,realTeamCount=Math.max(1,count-(anonymousActive?1:0));
   const html=possible?Array.from({length:limits.max-limits.min+1},(_,i)=>`<option value="${i+limits.min}">${i+limits.min}チーム</option>`).join(""):'<option value="">参加可能人数が不足しています</option>';
-  setHTMLIfChanged(control,html);control.value=possible?String(count):"";control.disabled=!possible;
+  setHTMLIfChanged(control,html);control.value=possible?String(count):"";control.disabled=!possible||anonymousActive;
   control.dataset.unavailable=possible?"0":"1";
   const anonymous=limits.available.length-limits.real.length;
-  $("teamcount-status").textContent=possible?`参加可能：${limits.available.length}人${anonymous?`（匿名${anonymous}人を含む）`:""} ／ ${limits.min===limits.max?limits.min:`${limits.min}～${limits.max}`}チームを選択できます（1チーム1人以上）。`:`参加可能：${limits.available.length}人。${limits.min}チーム以上にするには、メンバーを追加してください。`;
+  $("teamcount-status").textContent=possible?`参加可能：${limits.available.length}人${anonymous?`（匿名${anonymous}人を含む）`:""} ／ ${limits.min===limits.max?limits.min:`${limits.min}～${limits.max}`}チームを選択できます（1チーム1人以上）。${anonymousActive?`匿名対戦相手は${teamNamesDefault[count-1]||`チーム${count}`}として独立しています。チーム数を変えるときは先に匿名チームを解除してください。`:""}`:`参加可能：${limits.available.length}人。${limits.min}チーム以上にするには、メンバーを追加してください。`;
   if(possible&&Number.isInteger(requested)&&requested>=2&&requested!==count)$("teamcount-status").textContent+=` ${requested}→${count}チームに調整しました。割り当てをご確認ください。`;
-  $("random-team-assign").disabled=!possible||limits.real.length<count;
-  $("random-team-assign").title=limits.real.length<count?"ランダムに分ける実名メンバーが不足しています（匿名メンバーは対象外）。":"";
+  $("random-team-assign").disabled=!possible||limits.real.length<realTeamCount;
+  $("random-team-assign").title=limits.real.length<realTeamCount?`実名メンバーが不足しています（${realTeamCount}チーム分が必要。匿名チームはランダム分けの対象外）。`:anonymousActive?`実名参加者を匿名チーム以外の${realTeamCount}チームにランダム分けします。`:"";
   $("mkset").disabled=isTeamSet($("ntype").value)&&!possible;
   return {...limits,count,requested,forced:!possible||!Number.isInteger(requested)||requested<limits.min||requested>limits.max};
 }
@@ -2435,15 +2480,17 @@ function updateTeamCheckboxes(options={}){
       assignedMembers.add(n);
     }
   });
+  const anonymousActive=anonymousTeamDraft?.teamCount===count;
   
   let html="";
   for(const i of teamOrder[count]){
     const teamName = teamNamesDefault[i] || `チーム${i+1}`;
+    const isAnonymousTeam=anonymousActive&&i===count-1;
     const knownPlayers=new Set(players);
     const orderedPlayers=[...new Set([...(teamMemberOrder[count][i]||[]).filter(name=>knownPlayers.has(name)),...players])];
     html += `<div style="margin-bottom:8px; border:1px solid #ddd; padding:8px; border-radius:6px; background:${teamCardColor(teamName)};" class="team-card" data-index="${i}">
       <b>${teamName}</b>
-      <span style="float:right;display:inline-flex;gap:4px;">
+      <span style="float:right;display:${isAnonymousTeam?'none':'inline-flex'};gap:4px;">
         <button type="button" class="sub compact-action" style="padding:2px 6px;" onclick="window.sortTeam(${i}, 'up')">[UP]</button>
         <button type="button" class="sub compact-action" style="padding:2px 6px;" onclick="window.sortTeam(${i}, 'down')">[DOWN]</button>
       </span>
@@ -2453,16 +2500,12 @@ function updateTeamCheckboxes(options={}){
         const isHere = (teamAssignments[count][n] === i);
         if(isBusy) return '';
         return `<label style="display:${isHere ? 'flex' : 'none'}; justify-content:space-between; align-items:center; margin:4px 0;" class="team-member-item" data-name="${esc(n)}">
-          <div><input type="checkbox" value="${esc(n)}" ${isHere?"checked":""} onchange="window.handleTeamCheckboxChange(this, ${count})"> 👤${esc(n)}</div>
+          <div><input type="checkbox" value="${esc(n)}" ${isHere?"checked":""} ${isAnonymousTeam?"disabled":""} onchange="window.handleTeamCheckboxChange(this, ${count})"> 👤${esc(n)}</div>
           <div><button type="button" class="sub compact-action" style="padding:1px 5px;" onclick="window.sortTeamMember(this, 'up')">[UP]</button>
           <button type="button" class="sub compact-action" style="padding:1px 5px;margin-left:2px;" onclick="window.sortTeamMember(this, 'down')">[DOWN]</button></div>
         </label>`;
       }).join("") + `</div>
-      <div style="margin-top:6px;"><select onchange="window.addMemberToTeam(${i}, this, ${count})" style="padding:4px;"><option value="">＋ メンバーを追加</option>` +
-      players.map(n => {
-        if(assignedMembers.has(n) || busyMembers.has(n)) return '';
-        return `<option value="${esc(n)}">${esc(n)}</option>`;
-      }).join("") + `</select></div>
+      ${isAnonymousTeam?`<div class="pl" style="margin-top:6px;">このチームは匿名対戦相手専用です。</div>`:`<div style="margin-top:6px;"><select onchange="window.addMemberToTeam(${i}, this, ${count})" style="padding:4px;"><option value="">＋ メンバーを追加</option>${players.map(n=>assignedMembers.has(n)||busyMembers.has(n)?"":`<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select></div>`}
     </div>`;
   }
   $("team-containers").innerHTML = html;
@@ -2470,8 +2513,10 @@ function updateTeamCheckboxes(options={}){
   const lastTeamName = teamNamesDefault[count - 1] || `チーム${count}`;
   const descElem = $("opponent-desc");
   if(descElem) {
-    descElem.textContent = `対戦相手の人数を指定してボタンを押すと、最後のチーム（${lastTeamName}）として「〇人目」を自動追加します。`;
+    descElem.textContent=anonymousActive?`匿名チーム（${lastTeamName}）を追加済みです。${anonymousTeamDraft.addedTeam?`末尾が埋まっていたためチーム数を${anonymousTeamDraft.originalTeamCount}→${count}に増やしました。`:`末尾の空き枠を使っています。`}人数を変えてボタンを押すと、そのチームの人数を置き換えます。実名メンバーとは混ざりません。`:`対戦相手の人数を指定して追加します。末尾のチームが実名メンバーで埋まっている場合は、新しいチームを増やして「〇人目」を追加します。`;
   }
+  $("add-opponent-btn").textContent=anonymousActive?"匿名チームの人数を更新":"＋ 匿名対戦チームを追加";
+  $("remove-opponent-btn").classList.toggle("hide",!anonymousActive);
 
   if(!options.preserveSolo){
   let soloHtml = `<div style="border:1px solid #ddd; padding:8px; border-radius:6px;" id="solo-group">` +
@@ -2500,21 +2545,28 @@ function randomAssign(players,count){
 
 $("random-team-assign").onclick=()=>{
   if(!data)return;
-  if($("teamcount").disabled){alert("チーム分けできる参加者が不足しています。");return false;}
-  const count=parseInt($("teamcount").value,10)||2;
+  const control=$("teamcount"),count=parseInt(control.value,10)||2,anonymousActive=anonymousTeamDraft?.teamCount===count;
+  if(control.disabled&&control.dataset.unavailable==="1"){alert("チーム分けできる参加者が不足しています。");return false;}
+  const realTeamCount=Math.max(1,count-(anonymousActive?1:0));
   const busyMembers=getActiveMembersInOtherSets();
   const candidates=data.players.filter(name=>!busyMembers.has(name)&&!/^.+の\d+人目$/.test(name));
-  if(candidates.length<count){alert(`チーム分けには、参加可能なメンバーが${count}人以上必要です。`);return;}
+  if(candidates.length<realTeamCount){alert(`ランダム分けには、参加可能な実名メンバーが${realTeamCount}人以上必要です。匿名チームは抽選に含めません。`);return;}
   if(!teamAssignments[count])teamAssignments[count] = Object.create(null);
   Object.keys(teamAssignments[count]).forEach(name=>{
     if(!busyMembers.has(name)&&!/^.+の\d+人目$/.test(name))delete teamAssignments[count][name];
   });
-  const groups=randomAssign(candidates,count);
+  const groups=randomAssign(candidates,realTeamCount);
   teamMemberOrder[count]=Object.create(null);
   groups.forEach((members,teamIndex)=>{
     teamMemberOrder[count][teamIndex]=[...members];
     members.forEach(name=>{teamAssignments[count][name]=teamIndex;});
   });
+  if(anonymousActive){
+    const anonymousIndex=count-1;
+    teamMemberOrder[count][anonymousIndex]=[...anonymousTeamDraft.names];
+    anonymousTeamDraft.names.forEach(name=>{teamAssignments[count][name]=anonymousIndex;});
+    teamOrder[count]=[...Array.from({length:anonymousIndex},(_,i)=>i),anonymousIndex];
+  }
   // 既存カードのチェック状態が新しい割当を上書きしないよう、先にカードを外す
   $("team-containers").innerHTML="";
   updateTeamCheckboxes();
@@ -2527,7 +2579,8 @@ $("teamcount").onchange = () => {
 $("add-opponent-btn").onclick = () => {
   if(!data) return;
   const control=$("teamcount");
-  const count=control.disabled&&control.dataset.unavailable==="1"?teamCountLimits().min:Number(control.value);
+  const limits=teamCountLimits();
+  const count=control.disabled&&control.dataset.unavailable==="1"?limits.min:Number(control.value);
   const size=Number($("opponent-size").value);
   if(!Number.isInteger(count)||count<2||count>teamNamesDefault.length){
     alert("チーム数は2〜16チームから選択してください。");return false;
@@ -2535,43 +2588,72 @@ $("add-opponent-btn").onclick = () => {
   if(!Number.isInteger(size)||size<1||size>10){
     alert("対戦相手の人数は1〜10人の整数で入力してください。");return false;
   }
-  // 人数変更前の手動順を記録し、変更後は古いチェックを読み戻さない。
-  captureTeamFormState(count,getActiveMembersInOtherSets());
-  const targetTeamIndex=count-1;
-  const teamName = teamNamesDefault[targetTeamIndex] || `チーム${targetTeamIndex+1}`;
-  const syntheticPrefix = `${teamName}の`;
-  const previousSyntheticNames = Object.keys(teamAssignments[count]).filter(name =>
-    teamAssignments[count][name] === targetTeamIndex &&
-    name.startsWith(syntheticPrefix) && /^\d+人目$/.test(name.slice(syntheticPrefix.length))
-  );
-  previousSyntheticNames.forEach(name => {
-    delete teamAssignments[count][name];
-    const stillAssigned = Object.values(teamAssignments).some(assignments => assignments && Object.prototype.hasOwnProperty.call(assignments, name));
-    const usedInSavedSet = (data.sets || []).some(set => {
-      const sides = [...(set.sides || []), ...(set.matches || []).flatMap(match => [...(match.sides || []), ...(match.customSides || [])])];
-      return sides.some(side => (side?.players || []).includes(name));
-    });
-    if(!stillAssigned && !usedInSavedSet) data.players = data.players.filter(player => player !== name);
-  });
+  const busyMembers=getActiveMembersInOtherSets();
+  captureTeamFormState(count,busyMembers);
+  let state=anonymousTeamDraft?.teamCount===count?anonymousTeamDraft:null;
+  if(!state){
+    const currentTeamName=teamNamesDefault[count-1]||`チーム${count}`;
+    const currentAnonymousNames=Object.entries(teamAssignments[count]||{}).filter(([name,index])=>index===count-1&&isAnonymousTeamMemberName(name,currentTeamName)).map(([name])=>name);
+    if(currentAnonymousNames.length)state={teamCount:count,originalTeamCount:count,addedTeam:false,size:currentAnonymousNames.length,names:currentAnonymousNames};
+  }
+  let targetCount=count,addedTeam=false,originalTeamCount=count,restoreDraft=null;
+  if(state){
+    removeAnonymousDraftMembers(state.names);
+    addedTeam=!!state.addedTeam;originalTeamCount=state.originalTeamCount;restoreDraft=state.restoreDraft||null;
+  }else{
+    const currentTeamName=teamNamesDefault[count-1]||`チーム${count}`;
+    const lastTeamHasNamedMember=Object.entries(teamAssignments[count]||{}).some(([name,index])=>index===count-1&&!isAnonymousTeamMemberName(name,currentTeamName));
+    if(lastTeamHasNamedMember){
+      targetCount=count+1;addedTeam=true;
+      if(targetCount>teamNamesDefault.length){alert("チーム数の上限（16チーム）です。匿名チームを追加できません。");return false;}
+      restoreDraft={
+        assignments:teamAssignments[targetCount]?{...teamAssignments[targetCount]}:null,
+        order:teamOrder[targetCount]?[...teamOrder[targetCount]]:null,
+        memberOrder:teamMemberOrder[targetCount]?Object.fromEntries(Object.entries(teamMemberOrder[targetCount]).map(([index,order])=>[index,[...order]])):null
+      };
+      resizeTeamDraft(count,targetCount,limits.available);
+    }
+  }
+  const targetTeamIndex=targetCount-1,teamName=teamNamesDefault[targetTeamIndex]||`チーム${targetCount}`;
+  if(!teamAssignments[targetCount])teamAssignments[targetCount]=Object.create(null);
+  if(!teamMemberOrder[targetCount])teamMemberOrder[targetCount]=Object.create(null);
   const newSyntheticNames=[];
-  for(let j=1; j<=size; j++) {
-    const fakeName = `${teamName}の${j}人目`;
-    if(!data.players.includes(fakeName)) data.players.push(fakeName);
-    teamAssignments[count][fakeName] = targetTeamIndex;
+  for(let j=1;j<=size;j++){
+    const fakeName=`${teamName}の${j}人目`;
+    if(!data.players.includes(fakeName))data.players.push(fakeName);
+    teamAssignments[targetCount][fakeName]=targetTeamIndex;
     newSyntheticNames.push(fakeName);
   }
-  const retainedOrder=(teamMemberOrder[count][targetTeamIndex]||[]).filter(name=>teamAssignments[count][name]===targetTeamIndex);
-  const retainedNames=new Set(retainedOrder);
-  teamMemberOrder[count][targetTeamIndex]=[...retainedOrder,...newSyntheticNames.filter(name=>!retainedNames.has(name))];
+  teamMemberOrder[targetCount][targetTeamIndex]=newSyntheticNames;
+  teamOrder[targetCount]=[...(teamOrder[targetCount]||Array.from({length:targetCount},(_,i)=>i)).filter(index=>index!==targetTeamIndex),targetTeamIndex];
+  anonymousTeamDraft={teamCount:targetCount,originalTeamCount,addedTeam,size,names:newSyntheticNames,restoreDraft};
+  control.dataset.preferredCount=String(targetCount);
+  control.value=String(targetCount);
   $("team-containers").innerHTML="";
   updateTeamCheckboxes();
   return true;
+};
+
+$("remove-opponent-btn").onclick=()=>{
+  const state=anonymousTeamDraft;if(!state)return;
+  removeAnonymousDraftMembers(state.names);
+  if(state.addedTeam){
+    if(state.restoreDraft?.assignments)teamAssignments[state.teamCount]=Object.assign(Object.create(null),state.restoreDraft.assignments);else delete teamAssignments[state.teamCount];
+    if(state.restoreDraft?.order)teamOrder[state.teamCount]=[...state.restoreDraft.order];else delete teamOrder[state.teamCount];
+    if(state.restoreDraft?.memberOrder)teamMemberOrder[state.teamCount]=Object.fromEntries(Object.entries(state.restoreDraft.memberOrder).map(([index,order])=>[index,[...order]]));else delete teamMemberOrder[state.teamCount];
+    $("teamcount").dataset.preferredCount=String(state.originalTeamCount);
+    $("teamcount").value=String(state.originalTeamCount);
+  }
+  anonymousTeamDraft=null;
+  $("team-containers").innerHTML="";
+  updateTeamCheckboxes();
 };
 
 window.handleTeamCheckboxChange = (chkElem, count) => {
   const item = chkElem.closest(".team-member-item");
   if(item) {
     const nameVal = item.dataset.name;
+    if(anonymousTeamDraft?.teamCount===count&&anonymousTeamDraft.names.includes(nameVal)){chkElem.checked=true;return;}
     if(!chkElem.checked) {
       if(teamAssignments[count]) {
         delete teamAssignments[count][nameVal];
@@ -2586,6 +2668,7 @@ window.addMemberToTeam = (teamIndex, selectElem, count) => {
   const memberName = selectElem.value;
   if(!memberName) return;
   selectElem.value = "";
+  if(anonymousTeamDraft?.teamCount===count&&teamIndex===count-1){alert("匿名チームには実名メンバーを追加できません。別のチームを選んでください。");return;}
   if(!teamAssignments[count]) teamAssignments[count] = Object.create(null);
   teamAssignments[count][memberName] = teamIndex;
   updateTeamCheckboxes();
@@ -2593,6 +2676,8 @@ window.addMemberToTeam = (teamIndex, selectElem, count) => {
 
 window.sortTeam = (index, direction) => {
   const container = $("team-containers");
+  const count=parseInt($("teamcount").value,10)||2;
+  if(anonymousTeamDraft?.teamCount===count&&index===count-1)return;
   const cards = [...container.querySelectorAll(".team-card")];
   const targetCard = cards.find(card => parseInt(card.dataset.index, 10) === index);
   if(!targetCard) return;
@@ -2603,8 +2688,8 @@ window.sortTeam = (index, direction) => {
     const next = targetCard.nextElementSibling;
     if(next) container.insertBefore(targetCard, next.nextElementSibling);
   }
-  const count = parseInt($("teamcount").value, 10) || 2;
   teamOrder[count] = [...container.querySelectorAll(".team-card")].map(card => parseInt(card.dataset.index, 10));
+  if(anonymousTeamDraft?.teamCount===count)teamOrder[count]=teamOrder[count].filter(i=>i!==count-1).concat(count-1);
   updateTeamCheckboxes();
 };
 
@@ -2794,6 +2879,7 @@ $("create").onclick=async()=>{
   const players = [...checkedBoxes].map(chk => chk.value.trim()).filter(Boolean);
   if(players.length < 2){alert("参加者を2人以上選択してください");return;}
   const pass = $("new-room-pass").value.trim();
+  const subtitle = $("new-room-subtitle").value.trim().slice(0,80);
   let code = null;
   for(let attempt=0; attempt<20 && !code; attempt++) {
     const candidate = String(Math.floor(1000 + Math.random() * 9000));
@@ -2801,7 +2887,7 @@ $("create").onclick=async()=>{
       const roomRef = doc(db, "rooms", candidate);
       const existing = await tx.get(roomRef);
       if(existing.exists()) return false;
-      capacitySet(tx,roomRef,{players,sets:[],pass,created:Date.now()},"rooms/"+candidate);
+      capacitySet(tx,roomRef,{players,sets:[],pass,created:Date.now(),subtitle},"rooms/"+candidate);
       return true;
     });
     if(created) code = candidate;
@@ -3234,7 +3320,7 @@ async function createSet(set, replacement=null){
       conflictingNames=names.filter(name=>activeMembers.has(name));
       if(conflictingNames.length)return false;
       names.forEach(n=>{if(!d.players.includes(n))d.players.push(n);});
-    const typeLabel = set.type==="team"?"団体戦":set.type==="team_league"?"団体リーグ":set.type==="team_tournament"?"団体トーナメント":isTournamentSet(set.type)?"トーナメント":isLeagueSet(set.type)?"総当たりリーグ":"個人戦";
+    const typeLabel = set.type==="team"?"団体戦":set.type==="team_league"?"団体リーグ":set.type==="team_tournament"?"団体トーナメント":isTournamentSet(set.type)?"トーナメント":isLeagueSet(set.type)?"個人リーグ":"個人戦";
       const cnt=d.sets.filter(x=>x.type===set.type).length+1;
       const created={...set,id:replacement?replacement.id:newSetId(),name:set.name||typeLabel+cnt,matches,activeMatchIndex:0};
       if(replacement)d.sets[d.sets.findIndex(item=>item.id===replacement.id)]=created;
@@ -4218,7 +4304,7 @@ function roomCreatedDate(roomData){
   }catch(error){return "不明";}
 }
 $("copystats").onclick=async()=>{
-  const rows=[["部屋コード",room||"不明"],["日付（部屋作成日・日本時間）",roomCreatedDate(data)],[],["名前","ゲーム数","勝","勝率","セット優勝","投球数","総得点","平均点/投","0点回数","0点率"]];
+  const rows=[["部屋コード",room||"不明"],["イベント名",typeof data?.subtitle==="string"&&data.subtitle.trim()?data.subtitle.trim():"なし"],["日付（部屋作成日・日本時間）",roomCreatedDate(data)],[],["名前","ゲーム数","勝","勝率","セット優勝","投球数","総得点","平均点/投","0点回数","0点率"]];
   tally(data).forEach(t=>rows.push([t.name,t.played,t.win,t.played?(t.win/t.played).toFixed(3):"",t.setWin,t.n,t.pts,t.n?(t.pts/t.n).toFixed(2):"",t.zero,t.n?(t.zero/t.n*100).toFixed(1)+"%":""]));
   const txt=rows.map(r=>r.map(historyTSVCell).join("\t")).join("\n");
   try{await navigator.clipboard.writeText(txt);alert("コピーしました。Excelに貼り付けてください。");}
@@ -4444,6 +4530,53 @@ function render(){
   cancelRequestedRender();
   return preserveRenderInteraction(()=>measureRenderSection("app.total",renderAppFrame));
 }
+let roomSubtitleSaving=false;
+function normalizeRoomSubtitle(value){return typeof value==="string"?value.trim().slice(0,80):"";}
+async function saveRoomSubtitle(){
+  if(roomSubtitleSaving)return false;
+  if(!isAdmin()){alert("イベント名の変更はPIN認証済みの佐藤だけが操作できます。");return false;}
+  if(!room||!data||roomSyncBlocked){alert("部屋の最新情報を受信してから保存してください。");return false;}
+  const code=room,created=data.created,input=$("room-subtitle-input"),baseline=input.dataset.baseline||"",subtitle=normalizeRoomSubtitle(input.value);
+  roomSubtitleSaving=true;$("room-subtitle-save").disabled=true;$("room-subtitle-status").textContent="保存中…";
+  let result;
+  try{
+    result=await runTransaction(db,async tx=>{
+      const roomRef=doc(db,"rooms",code),roomSnap=await tx.get(roomRef);
+      if(!roomSnap.exists())throw Error("部屋が見つかりません。");
+      if(room!==code||!isAdmin())throw Error("部屋または管理者の状態が変わりました。画面を確認してからやり直してください。");
+      const latest=roomSnap.data();
+      if(latest.created!==created)throw Error("部屋が作り直されています。部屋を開き直してください。");
+      const currentSubtitle=normalizeRoomSubtitle(latest.subtitle);
+      if(currentSubtitle!==baseline)throw Error("別の端末でイベント名が変更されました。最新の内容を確認してから編集してください。");
+      const historyKey=historyRoomKey(code,latest),historyRef=doc(db,"history",historyKey),historySnap=await tx.get(historyRef);
+      const savedHistory=historySnap.exists()?historySnap.data():null;
+      if(savedHistory&&(savedHistory.roomCode!==code||savedHistory.created!==latest.created))throw Error("通算成績の保存記録が別の部屋を指しています。変更を中止しました。");
+      if(currentSubtitle!==subtitle)capacityUpdate(tx,roomRef,latest,{subtitle});
+      let historyUpdated=false,updatedAt=savedHistory?.updatedAt||null;
+      if(savedHistory&&normalizeRoomSubtitle(savedHistory.subtitle)!==subtitle){
+        updatedAt=Date.now();
+        capacityUpdate(tx,historyRef,savedHistory,{subtitle,updatedAt});
+        historyUpdated=true;
+      }
+      return {historyUpdated,historyExists:!!savedHistory,updatedAt,currentSubtitle};
+    });
+    data={...data,subtitle};
+    input.value=subtitle;input.dataset.baseline=subtitle;delete input.dataset.dirty;
+    historyRows=historyRows.map(record=>record.roomCode===code&&record.created===created?{...record,subtitle,...(result.historyUpdated?{updatedAt:result.updatedAt}:{})}:record);
+    historyLiveRooms=historyLiveRooms.map(live=>live.code===code&&live.created===created?{...live,subtitle}:live);
+    if(historyWatchRecord?.roomCode===code&&historyWatchRecord.created===created)historyWatchRecord={...historyWatchRecord,subtitle,...(result.historyUpdated?{updatedAt:result.updatedAt}:{})};
+    $("room-subtitle-status").textContent=result.historyUpdated?"部屋と通算成績に保存済みの履歴を更新しました。":result.currentSubtitle===subtitle?"変更はありません。":result.historyExists?"部屋に保存しました。通算成績の保存済み履歴は同じイベント名です。":"部屋に保存しました。通算成績に保存済みの履歴はありません。";
+    $("room-subtitle-edit").open=false;
+  }catch(error){
+    $("room-subtitle-status").textContent="保存できませんでした："+(error.code==="permission-denied"?"Firestoreの書込権限を確認してください。":error.message||"通信状態を確認してください。");
+    return false;
+  }finally{
+    roomSubtitleSaving=false;$("room-subtitle-save").disabled=!isAdmin()||roomSyncBlocked;
+    updateRoomCapacity();requestRender();
+  }
+  if(view==="stats")renderSimpleHistory();
+  return true;
+}
 function renderAppFrame(){
   updateRoomCapacity();
   if(view!=="stats"&&historyWatchKey)stopHistoryWatch();
@@ -4454,6 +4587,15 @@ function renderAppFrame(){
   // 管理者認証は「自分は」で佐藤を選んだ時だけ行う。
   if(currentPlayer==="佐藤"&&!isAdmin())currentPlayer="";
   const d=data,sets=d.sets;
+  const roomSubtitle=typeof d.subtitle==="string"?d.subtitle.trim().slice(0,80):"";
+  $("room-subtitle").textContent=roomSubtitle?`イベント名：${roomSubtitle}`:"";
+  $("room-subtitle").classList.toggle("hide",!roomSubtitle);
+  $("room-subtitle-edit").classList.toggle("hide",!isAdmin());
+  const subtitleInput=$("room-subtitle-input");
+  if(subtitleInput.dataset.room!==room){subtitleInput.dataset.room=room;subtitleInput.dataset.baseline=roomSubtitle;subtitleInput.value=roomSubtitle;delete subtitleInput.dataset.dirty;$("room-subtitle-status").textContent="";}
+  else if(!subtitleInput.dataset.dirty&&document.activeElement!==subtitleInput){subtitleInput.dataset.baseline=roomSubtitle;subtitleInput.value=roomSubtitle;}
+  subtitleInput.disabled=!isAdmin()||roomSubtitleSaving||roomSyncBlocked;
+  $("room-subtitle-save").disabled=!isAdmin()||roomSubtitleSaving||roomSyncBlocked;
   if(view==="new")prepareNewSetParticipants();
   if(view==="set"&&!sets[cur]){view="new";cur=0;}
   const s2=JSON.stringify([d.players,[...getActiveSetMembers(d)].sort()]);
@@ -4904,6 +5046,7 @@ function createSetRenderContext(set){
 
 function renderSetSettings(context){
   const {set,S}=context;
+  correctionButtonsLocked=!!set.archived||S.over;
   $("delete-unstarted-set").classList.toggle("hide",!currentPlayer||!canEditSetMembers(set));
   $("delete-unstarted-set").disabled=deleteSetBusy;
   renderSetMemberEditor(set);
@@ -4913,7 +5056,8 @@ function renderSetSettings(context){
   $("archive-set").disabled=archiveSetBusy;
   $("timer-start-btn").disabled=!!set.archived;
   $("timer-reset-btn").disabled=!!set.archived;
-  $("undo").disabled=!!set.archived;
+  $("undo").disabled=correctionButtonsLocked;
+  $("return-live").disabled=correctionButtonsLocked;
   
 }
 
@@ -5141,6 +5285,7 @@ function renderSetInput(context){
   const {set,activeIdx,m,customSides,gIdx,throwsList,currentMatchRes,curDone,matchWinnerIdx,matchOver,S}=context;
   const pendingTotalDecision=set.matches.find(match=>match.totalTiebreak);
   if(pendingTotalDecision&&isObsoletePendingTotalTiebreak(set,pendingTotalDecision))queueMicrotask(()=>repairPendingTotalTiebreak(set.id));
+  if(selectedThrow&&(S.over||set.archived))selectedThrow=null;
   if(selectedThrow&&(selectedThrow.sid!==set.id||selectedThrow.mi!==activeIdx||selectedThrow.gi!==gIdx||selectedThrow.snapshot!==JSON.stringify(throwsList))){
     if(selectedThrow.sid===set.id&&selectedThrow.mi===activeIdx&&selectedThrow.gi===gIdx)scoreSaveMessage="投球履歴が更新されたため、修正対象の選択を解除しました。最新の記録から選び直してください。";
     selectedThrow=null;
@@ -5236,7 +5381,7 @@ function renderStatsContent(){
   updateSimpleHistoryControls();
   refreshHistorySetList();
 
-  $("stats-room-info").textContent=`部屋コード：${room||"不明"} ／ 日付：${roomCreatedDate(data)}（部屋作成日）`;
+  $("stats-room-info").textContent=`部屋コード：${room||"不明"} ／ イベント名：${typeof data?.subtitle==="string"&&data.subtitle.trim()?data.subtitle.trim():"なし"} ／ 日付：${roomCreatedDate(data)}（部屋作成日）`;
   const T=tally(data);
   setHTMLIfChanged($("stats"),"<table><tr><th class='l'>名前</th><th>ゲーム数</th><th>勝</th><th>勝率</th><th>セット優勝</th><th>投球</th><th>総得点</th><th>平均点</th><th>0点</th><th>0点率</th></tr>"+
     T.map(t=>`<tr><td class="l">${esc(t.name)}</td><td>${t.played}</td><td>${t.win}</td><td>${t.played?Math.round(t.win/t.played*100)+"%":"-"}</td><td>${t.setWin}</td><td>${t.n}</td><td>${t.pts}</td><td>${t.n?(t.pts/t.n).toFixed(1):"-"}</td><td>${t.zero}</td><td>${t.n?(t.zero/t.n*100).toFixed(1)+"%":"-"}</td></tr>`).join("")+"</table>"+
@@ -5430,7 +5575,7 @@ $("show-set-timestamps").checked=false;
 $("show-set-timestamps").onchange=()=>{if(data)drawHistorySetList();};
 function drawHistorySetList(){
   const showTimestamps=$("show-set-timestamps").checked;
-  const typeNames={solo:"個人フリー",team:"団体戦",league:"個人リーグ",team_league:"団体リーグ",tournament:"個人トーナメント",team_tournament:"団体トーナメント"};
+  const typeNames={solo:"個人フリー",team:"団体戦",league:"個人戦（リーグ）",team_league:"団体リーグ",tournament:"個人トーナメント",team_tournament:"団体トーナメント"};
   $("setlist").innerHTML=data.sets.length?"<div style='overflow-x:auto'><table><tr><th>セット名</th><th>種類</th><th>状態</th><th>ゲーム数</th><th>計測時間</th>"+(showTimestamps?"<th>日時（日本時間）</th>":"")+"<th>生涯成績への保存</th><th>操作</th></tr>"+data.sets.map(set=>{
     const status=set.archived?"中断終了":summarize(set).over?"終了":hasSetThrows(set)?"進行中":"未開始";
     const saved=room==="9999"?"対象外（テスト部屋）":historyLabels.get(String(set.id))||"確認中";
@@ -5497,7 +5642,7 @@ async function copySimpleHistory(){
   try{
     const values=historySelectedRows(),from=$("history-from").value,to=$("history-to").value;
     const selected=historyRows.filter(record=>record.roomCode!=="9999"&&record.schema===1&&(!from||record.playedAt>=from)&&(!to||record.playedAt<=to));
-    const rows=[["保存した記録・生涯成績"],["期間",from||"指定なし",to||"指定なし"],["読込状態",historyFromCache?"キャッシュ（最新未確認）":"サーバー確認済み"],["保存元",selected.map(record=>record.playedAt+" 部屋"+record.roomCode).join(" ／ ")],[],["名前","ゲーム数","勝","勝率","セット優勝","投球数","総得点","平均点/投","0点回数","0点率"]];
+    const rows=[["保存した記録・生涯成績"],["期間",from||"指定なし",to||"指定なし"],["読込状態",historyFromCache?"キャッシュ（最新未確認）":"サーバー確認済み"],["保存元",selected.map(record=>record.playedAt+" 部屋"+record.roomCode+(typeof record.subtitle==="string"&&record.subtitle.trim()?"（"+record.subtitle.trim()+"）":"")).join(" ／ ")],[],["名前","ゲーム数","勝","勝率","セット優勝","投球数","総得点","平均点/投","0点回数","0点率"]];
     values.forEach(value=>rows.push([value.name,value.played,value.win,value.played?(value.win/value.played*100).toFixed(1)+"%":"",value.setWin,value.n,value.pts,value.n?(value.pts/value.n).toFixed(1):"",value.zero,value.n?(value.zero/value.n*100).toFixed(1)+"%":""]));
     const text=rows.map(row=>row.map(historyTSVCell).join("\t")).join("\n");
     try{await navigator.clipboard.writeText(text);alert("生涯・期間別成績をコピーしました。");}
@@ -5535,7 +5680,8 @@ function buildHistoryRecord(code,d,old,day){
     entries.set(String(set.id),{id:String(set.id),name:set.name||"",type:set.type,archived:!!set.archived,completedGames:archiveCompletedGames(set),...setTimestampInfo(set),rows});
   }
   if(entries.size>500)throw Error("保存セットが500件を超えています。部屋を分けてください。");
-  const result={schema:1,roomCode:code,created:d.created,playedAt:day,entries:[...entries.values()],updatedAt:Date.now()};
+  const subtitle=(typeof d.subtitle==="string"&&d.subtitle.trim()?d.subtitle.trim():typeof old?.subtitle==="string"?old.subtitle.trim():"").slice(0,80);
+  const result={schema:1,roomCode:code,created:d.created,playedAt:day,subtitle,entries:[...entries.values()],updatedAt:Date.now()};
   return {key,record:result};
 }
 async function saveSimpleHistory(){
@@ -5601,13 +5747,14 @@ function historyRoomSummaries(records,liveRooms=[]){
   const nameInto=(row,name)=>{if(typeof name==="string"&&name.trim()&&!/^.+の\d+人目$/.test(name))row.participants.add(name);};
   const getRow=(day,code)=>{
     const key=day+":"+code;
-    if(!rooms.has(key))rooms.set(key,{day,code,participants:new Set(),savedKeys:new Set(),unsavedKeys:new Set(),gamesBySet:new Map(),sources:new Map()});
+    if(!rooms.has(key))rooms.set(key,{day,code,subtitle:"",participants:new Set(),savedKeys:new Set(),unsavedKeys:new Set(),gamesBySet:new Map(),sources:new Map()});
     return rooms.get(key);
   };
   for(const record of records){
     if(record.roomCode==="9999"||record.schema!==1||!historyDay(record.playedAt))continue;
     const generation=record.roomCode+":"+record.created,row=getRow(record.playedAt,record.roomCode);
     savedByGeneration.set(generation,record);
+    if(typeof record.subtitle==="string"&&record.subtitle.trim())row.subtitle=record.subtitle.trim();
     row.sources.set(generation,{code:record.roomCode,created:record.created,hadLive:false});
     (record.entries||[]).forEach((entry,index)=>{
       const setKey=generation+":"+(entry.id??index);
@@ -5620,6 +5767,7 @@ function historyRoomSummaries(records,liveRooms=[]){
     if(live.code==="9999")continue;
     const generation=live.code+":"+live.created,saved=savedByGeneration.get(generation);
     const row=getRow(saved?saved.playedAt:live.day,live.code);
+    if(typeof live.subtitle==="string"&&live.subtitle.trim())row.subtitle=live.subtitle.trim();
     row.sources.set(generation,{code:live.code,created:live.created,hadLive:true});
     const savedIds=new Set((saved?.entries||[]).map(entry=>String(entry.id)));
     for(const name of live.players||[])nameInto(row,name);
@@ -5635,7 +5783,7 @@ function historyRoomSummaries(records,liveRooms=[]){
       }
     });
   }
-  return [...rooms.values()].map(row=>({day:row.day,code:row.code,sources:[...row.sources.values()],count:row.savedKeys.size+row.unsavedKeys.size,saved:row.savedKeys.size,unsaved:row.unsavedKeys.size,completedGames:[...row.gamesBySet.values()].reduce((sum,n)=>sum+(n??0),0),unknownGameSets:[...row.gamesBySet.values()].filter(n=>n===null).length,participants:[...row.participants].sort((a,b)=>a.localeCompare(b,"ja"))})).sort((a,b)=>b.day.localeCompare(a.day)||a.code.localeCompare(b.code));
+  return [...rooms.values()].map(row=>({day:row.day,code:row.code,subtitle:row.subtitle,sources:[...row.sources.values()],count:row.savedKeys.size+row.unsavedKeys.size,saved:row.savedKeys.size,unsaved:row.unsavedKeys.size,completedGames:[...row.gamesBySet.values()].reduce((sum,n)=>sum+(n??0),0),unknownGameSets:[...row.gamesBySet.values()].filter(n=>n===null).length,participants:[...row.participants].sort((a,b)=>a.localeCompare(b,"ja"))})).sort((a,b)=>b.day.localeCompare(a.day)||a.code.localeCompare(b.code));
 }
 let historyZeroDeleteBusy=false,historyZeroDeleteTargets=new Map(),historyZeroDeleteRows=[];
 function renderHistoryDeleteControls(rooms){
@@ -5731,7 +5879,7 @@ async function loadHistoryRooms(){
       if(!historyDay(day)){invalid++;continue;}
       // 投球履歴を保持せず、一覧に必要なID・参加者だけをキャッシュする。
       const sets=value.sets.filter(set=>set&&typeof set==="object").map(set=>({id:set.id,completedGames:(()=>{try{return archiveCompletedGames(set);}catch{return null;}})(),participants:uniq([...(Array.isArray(set.sides)?set.sides:[]),...(Array.isArray(set.matches)?set.matches:[]).flatMap(match=>Array.isArray(match?.customSides)?match.customSides:Array.isArray(match?.sides)?match.sides:[])].filter(side=>side&&Array.isArray(side.players)).flatMap(side=>side.players).filter(name=>typeof name==="string"))}));
-      next.push({code:docSnapshot.id,created:value.created,day,players:value.players,sets});
+      next.push({code:docSnapshot.id,created:value.created,day,subtitle:typeof value.subtitle==="string"?value.subtitle.trim().slice(0,80):"",players:value.players,sets});
     }
     historyLiveRooms=next;historyRoomsLoaded=true;renderSimpleHistory();
     $("history-rooms-status").textContent=(snapshot.metadata?.fromCache?"キャッシュ表示（最新未確認）":"部屋情報の読込完了")+`：${next.length}部屋。保存記録の有無で分類します。再保存が必要な変更の有無は含みません。未保存分は生涯成績に含めません。${invalid?` 形式を確認できない${invalid}部屋は除外しました。`:""}`;
@@ -5740,6 +5888,9 @@ async function loadHistoryRooms(){
   }finally{historyRoomsLoading=false;$("history-rooms-load").disabled=false;renderSimpleHistory();}
 }
 $("history-rooms-load").onclick=loadHistoryRooms;
+$("history-rooms-month").addEventListener("input",renderSimpleHistory);
+$("history-rooms-month").addEventListener("change",renderSimpleHistory);
+$("history-rooms-month-clear").onclick=()=>{$("history-rooms-month").value="";renderSimpleHistory();};
 
 function renderSimpleHistory(){
   try{
@@ -5747,8 +5898,10 @@ function renderSimpleHistory(){
     historyRenderError="";
     $("history-results").innerHTML=rows.length?"<div style='overflow-x:auto'><table><tr><th>名前</th><th>ゲーム数</th><th>勝</th><th>勝率</th><th>セット優勝</th><th>投球</th><th>総得点</th><th>平均点</th><th>0点</th><th>0点率</th></tr>"+rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.win}</td><td>${r.played?Math.round(r.win/r.played*100)+"%":"-"}</td><td>${r.setWin}</td><td>${r.n}</td><td>${r.pts}</td><td>${r.n?(r.pts/r.n).toFixed(1):"-"}</td><td>${r.zero}</td><td>${r.n?(r.zero/r.n*100).toFixed(1)+"%":"-"}</td></tr>`).join("")+"</table></div>":"対象の保存記録はありません。";
     // 期間で絞る前の保存記録で照合し、保存時に指定した開催日を優先する。
-    const rooms=historyRoomSummaries(historyRows,historyLiveRooms).filter(row=>(!from||row.day>=from)&&(!to||row.day<=to));
-    $("history-sources").textContent=rooms.length?rooms.map(row=>`${row.day} 部屋${row.code}：${row.count}セット`+(row.unsaved?`（保存記録あり${row.saved}／未保存${row.unsaved}）`:"")+(`\n　成立ゲーム数：${row.unknownGameSets?(row.completedGames?`${row.completedGames}ゲーム（ほか${row.unknownGameSets}セットは不明）`:`不明（${row.unknownGameSets}セット）`):`${row.completedGames}ゲーム`}`)+(row.participants.length?`\n　参加者（${row.participants.length}人）：${row.participants.join("、")}`:"")).join("\n\n"):historyLoaded?"対象の部屋履歴はありません。":"保存記録を読み込むと表示されます。";
+    const month=$("history-rooms-month").value;
+    if(month&&!/^\d{4}-\d{2}$/.test(month))throw Error("部屋履歴の年月を確認してください。");
+    const rooms=historyRoomSummaries(historyRows,historyLiveRooms).filter(row=>(!month||row.day.slice(0,7)===month)&&(!from||row.day>=from)&&(!to||row.day<=to));
+    $("history-sources").textContent=rooms.length?rooms.map(row=>`${row.day} 部屋${row.code}`+(row.subtitle?`（${row.subtitle}）`:"")+`：${row.count}セット`+(row.unsaved?`（保存記録あり${row.saved}／未保存${row.unsaved}）`:"")+(`\n　成立ゲーム数：${row.unknownGameSets?(row.completedGames?`${row.completedGames}ゲーム（ほか${row.unknownGameSets}セットは不明）`:`不明（${row.unknownGameSets}セット）`):`${row.completedGames}ゲーム`}`)+(row.participants.length?`\n　参加者（${row.participants.length}人）：${row.participants.join("、")}`:"")).join("\n\n"):historyLoaded?"対象の部屋履歴はありません。":"保存記録を読み込むと表示されます。";
     renderHistoryDeleteControls(rooms);
   }catch(error){
     historyRenderError=error.message||"集計できませんでした。";
@@ -5795,6 +5948,8 @@ function updateSimpleHistoryControls(){
   updateHistoryCopyButton();
 }
 $("history-save").onclick=saveSimpleHistory;
+$("room-subtitle-input").addEventListener("input",()=>{$("room-subtitle-input").dataset.dirty="1";});
+$("room-subtitle-save").onclick=saveRoomSubtitle;
 $("history-load").onclick=()=>loadSimpleHistory();
 $("history-from").onchange=renderSimpleHistory;
 $("history-to").onchange=renderSimpleHistory;
