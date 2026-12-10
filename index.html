@@ -560,7 +560,7 @@ function updateRoomCapacity(){
   if(!room||!data){element.textContent="";return;}
   try{
     const bytes=firestoreDocumentBytes('rooms/'+room,data),warning=bytes>MAX_APP_DOCUMENT_BYTES?'保存上限超過（容量が増える変更は停止）':bytes>=750*1024?'残り容量が少なくなっています':bytes>=600*1024?'容量に注意してください':'';
-    element.textContent=`部屋のFirestore推定容量：${(bytes/1024).toFixed(1)} / 1024 KiB（${(bytes/FIRESTORE_DOCUMENT_LIMIT*100).toFixed(1)}%）。アプリの保存上限800 KiB。`+(warning?' '+warning+'。履歴を保存し、次のセットは新しい部屋で作成してください。':'');
+    element.textContent=`部屋の推定容量：${(bytes/1024).toFixed(1)} / 1024 KiB（${(bytes/FIRESTORE_DOCUMENT_LIMIT*100).toFixed(1)}%）。アプリ上限800 KiB。`+(warning?' '+warning+'。履歴を保存し、次のセットは新しい部屋で作成してください。':'');
     element.style.color=bytes>=750*1024?'#b42318':bytes>=600*1024?'#a15c00':'#555';
   }catch(error){element.textContent="部屋の容量を確認できません："+error.message;element.style.color='#b42318';}
 }
