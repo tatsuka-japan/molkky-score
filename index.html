@@ -2477,7 +2477,7 @@ function syncTeamCountOptions(busyMembers){
   setHTMLIfChanged(control,html);control.value=possible?String(count):"";control.disabled=!possible||anonymousActive;
   control.dataset.unavailable=possible?"0":"1";
   const anonymous=limits.available.length-limits.real.length;
-  $("teamcount-status").textContent=possible?`参加可能：${limits.available.length}人${anonymous?`（匿名${anonymous}人を含む）`:""} ／ ${limits.min===limits.max?limits.min:`${limits.min}～${limits.max}`}チームを選択できます（1チーム1人以上）。${anonymousActive?`匿名対戦相手は${teamNamesDefault[count-1]||`チーム${count}`}として独立しています。チーム数を変えるときは先に匿名チームを解除してください。`:""}`:`参加可能：${limits.available.length}人。${limits.min}チーム以上にするには、メンバーを追加してください。`;
+  $("teamcount-status").textContent=possible?`参加可能：${limits.available.length}人${anonymous?`（匿名${anonymous}人を含む）`:""} ／ ${limits.min===limits.max?limits.min:`${limits.min}～${limits.max}`}チーム（1チーム1人以上）。${anonymousActive?`匿名対戦相手は${teamNamesDefault[count-1]||`チーム${count}`}として独立しています。チーム数を変えるときは先に匿名チームを解除してください。`:""}`:`参加可能：${limits.available.length}人。${limits.min}チーム以上にするには、メンバーを追加してください。`;
   if(possible&&Number.isInteger(requested)&&requested>=2&&requested!==count)$("teamcount-status").textContent+=` ${requested}→${count}チームに調整しました。割り当てをご確認ください。`;
   $("random-team-assign").disabled=!possible||limits.real.length<realTeamCount;
   $("random-team-assign").title=limits.real.length<realTeamCount?`実名メンバーが不足しています（${realTeamCount}チーム分が必要。匿名チームはランダム分けの対象外）。`:anonymousActive?`実名参加者を匿名チーム以外の${realTeamCount}チームにランダム分けします。`:"";
