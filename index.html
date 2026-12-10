@@ -2813,7 +2813,7 @@ function renderNextOrderForm(set) {
     ? "じゃんけん後、先攻側が先頭になるように並べ替えて保存してください。保存した順番がこの対戦カードの先攻順になります。"
     : activeMatchRes.winner !== null 
     ? "投球済みのゲームの順番は保存できません。次のゲームの投球順は設定したルールで決まります。"
-    : hasSetThrows({matches:[m]})?"投球開始後は、記録を保護するため現在のゲームの順番を保存できません。":"投球開始前に、先攻・後攻やチーム内の順番を調整して保存してください。";
+    : hasSetThrows({matches:[m]})?"投球開始後は、記録を保護するため現在のゲームの順番を保存できません。":"投球開始前に、先攻・後攻やチーム内の順番を調整して保存。";
   $("order-edit-desc").textContent = descText;
   
   let html = "";
