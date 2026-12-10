@@ -67,6 +67,8 @@ label{display:block;margin-top:6px}
 .chk label{display:inline-block;margin:4px 10px 4px 0;font-size:16px}
 .hide{display:none}
 .big{font-size:22px;font-weight:bold}
+.set-status-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.league-playoff-turn-hint{padding:4px 10px;border:1px solid #2e7d32;border-radius:999px;background:#e8f5e9;color:#1b5e20;font-size:14px;font-weight:700;line-height:1.4;}
 .sync-notice{min-height:18px;color:#6b5a20;margin-top:4px}
 .banner{background:#2a9d3a;color:#fff;border-radius:12px;padding:14px;font-size:20px;font-weight:bold;text-align:center}
 table{border-collapse:collapse;width:100%;font-size:13px}
@@ -154,7 +156,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 </div>
 <div id="content" hidden>
-<h1>🎯 モルック スコア <span class="ver-badge">v3.57</span></h1>
+<h1>🎯 モルック スコア <span class="ver-badge">v3.61</span></h1>
 <p id="app-lock-status" class="pl" role="status" hidden></p>
 <div id="storage-warning" class="card hide" role="status" aria-live="polite"></div>
 <div id="home">
@@ -207,7 +209,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 </div>
 <div class="room-user-row">
 <label>自分は <select id="me" style="width:auto"></select></label>
-<label class="room-turn-control"><input type="checkbox" id="restrict-my-turn" checked> 🔒 自分のチーム（または自分）の番のときだけ入力する</label>
+<label class="room-turn-control"><input type="checkbox" id="restrict-my-turn" checked> 🔒 自分の番だけ入力</label>
 </div>
 <div class="room-secondary-row">
 <details><summary class="disclosure-summary">👥 部屋の参加者を追加</summary><div><input id="addname" type="text" placeholder="参加者を追加"> <button class="sub" id="addbtn">追加</button></div>
@@ -225,8 +227,8 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <option value="team_league">団体戦（リーグ）</option>
 <option value="team_tournament">団体戦（トーナメント / 3～16チーム）</option>
 <option value="solo">個人戦（フリー）</option>
-<option value="tournament">個人戦（トーナメント / 3～16人）</option>
 <option value="league">個人戦（リーグ）</option>
+<option value="tournament">個人戦（トーナメント / 3～16人）</option>
 </select></label>
 <div id="n-team">
 <label style="margin-top:8px;">チーム数 
@@ -338,7 +340,7 @@ button.compact-action,.home-member-chip button,.match-timer-box button.sub{font-
 <div id="board"></div>
 <div id="pad-area">
 <div class="card">
-<div class="big" id="turn"></div>
+<div class="set-status-row"><div class="big" id="turn"></div><span id="league-playoff-turn-hint" class="league-playoff-turn-hint hide" role="status"></span></div>
 
 <div id="sync-notice" class="sync-notice" role="status" aria-live="polite"></div>
 <div id="score-pad-layout" class="score-pad-layout">
@@ -5353,6 +5355,10 @@ function renderSetInput(context){
     const who=customSides[currentMatchRes.turn].players[currentMatchRes.who];
     $("turn").textContent=(rankProgress?`順位：${rankProgress}　` : "")+"次: 👤"+who+(who===$("me").value?"（あなたの番です！）":"");
   }
+  const playoffHint=$("league-playoff-turn-hint");
+  const canCreatePlayoffHint=S.over&&!set.archived&&isLeagueSet(set.type)&&set.sides.length>=3&&!data.sets.some(item=>item.sourceLeagueSetId===set.id);
+  playoffHint.textContent=canCreatePlayoffHint?"上部から決勝トーナメントを作成できます":"";
+  playoffHint.classList.toggle("hide",!canCreatePlayoffHint);
   $("next").classList.toggle("hide", !curDone || S.over || S.needsTiebreakUpdate || parallelBlockFinished(set) || continueAvailable);
   $("next").textContent = matchOver ? "次の対戦（次の試合）へ進む" : "次のゲームへ進む";
   $("continue-game").classList.toggle("hide",!continueAvailable);
